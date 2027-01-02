@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { TransactionHost } from '@nestjs-cls/transactional';
-import { ErrorCode, SystemRole } from '@kidzzy/shared';
+import { ErrorCode, InstructorStatus, SystemRole } from '@kidzzy/shared';
 import { AppException } from '../../common/errors/app.exception';
 import { normalizeEmail, normalizePhone } from '../../common/normalize/login-identifiers';
 import { normalizeSearchText } from '../../common/normalize/search-text';
@@ -18,13 +18,23 @@ export interface InstructorRow {
   email: string | null;
   phone: string | null;
   isActive: boolean;
+  /** SCRUM-89; the status the API shows is derived from both flags (userStatus). */
+  onWaitingList: boolean;
   createdAt: Date;
 }
 
 export interface InstructorFilter {
   search?: string;
-  isActive?: boolean;
+  status?: InstructorStatus;
 }
+
+/** The two stored flags of each status (SCRUM-89). Inactive is stored one way only. */
+export const STATUS_FLAGS: Record<InstructorStatus, { isActive: boolean; onWaitingList: boolean }> =
+  {
+    active: { isActive: true, onWaitingList: false },
+    waiting: { isActive: true, onWaitingList: true },
+    inactive: { isActive: false, onWaitingList: false },
+  };
 
 const INSTRUCTOR_SELECT = {
   id: true,
@@ -32,6 +42,7 @@ const INSTRUCTOR_SELECT = {
   email: true,
   phone: true,
   isActive: true,
+  onWaitingList: true,
   createdAt: true,
 } as const satisfies Prisma.UserSelect;
 
@@ -97,9 +108,10 @@ export class InstructorRepository {
   }
 
   /**
-   * Locks the user row until the end of the transaction, so two changes of the same instructor's
-   * plan run one after the other and get consecutive versions. Call it first in a
-   * @Transactional() method. Raw SQL: it filters academy_id itself.
+   * Locks the user row until the end of the transaction, so two changes of the same instructor run
+   * one after the other: two plan changes get consecutive versions, and a move to the waiting list
+   * never crosses a new group given to them (SCRUM-89). Call it first in a @Transactional() method.
+   * Raw SQL: it filters academy_id itself.
    */
   async lock(id: string): Promise<void> {
     await this.txHost.tx.$queryRaw`
@@ -118,12 +130,12 @@ export class InstructorRepository {
 
   /**
    * True when the user is an ACTIVE instructor of the current academy: the only users a group
-   * can be given to (US-07). An admin, a deactivated instructor, an unknown id or another
-   * academy's user all answer false.
+   * can be given to (US-07). An admin, a deactivated or waiting instructor (SCRUM-89), an unknown
+   * id or another academy's user all answer false.
    */
   async findAssignable(id: string): Promise<boolean> {
     const found = await this.txHost.tx.user.findFirst({
-      where: { id, isActive: true, ...HOLDS_INSTRUCTOR_ROLE },
+      where: { id, ...STATUS_FLAGS.active, ...HOLDS_INSTRUCTOR_ROLE },
       select: { id: true },
     });
     return found !== null;
@@ -148,6 +160,8 @@ export class InstructorRepository {
     email: string | null;
     phone: string | null;
     passwordHash: string;
+    /** Active by default, or on the waiting list (SCRUM-89). */
+    onWaitingList: boolean;
   }): Promise<InstructorRow> {
     const role = await this.txHost.tx.role.findFirst({
       where: { name: SystemRole.Instructor, isSystem: true },
@@ -165,6 +179,7 @@ export class InstructorRepository {
           phone: input.phone === null ? null : normalizePhone(input.phone),
           // The admin chose the password, and the instructor signs in with it (ADR-0018).
           passwordHash: input.passwordHash,
+          onWaitingList: input.onWaitingList,
           roles: { create: { roleId: role.id } },
         },
         select: INSTRUCTOR_SELECT,
@@ -197,11 +212,11 @@ export class InstructorRepository {
     }
   }
 
-  /** Activates or deactivates the account. Nothing is ever deleted. Call findById first. */
-  setActive(id: string, isActive: boolean): Promise<InstructorRow> {
+  /** Writes the flags of a status (SCRUM-89). Nothing is ever deleted. Call findById first. */
+  setStatus(id: string, status: InstructorStatus): Promise<InstructorRow> {
     return this.txHost.tx.user.update({
       where: { id },
-      data: { isActive },
+      data: STATUS_FLAGS[status],
       select: INSTRUCTOR_SELECT,
     });
   }
@@ -221,8 +236,11 @@ export class InstructorRepository {
         WHERE ur.user_id = u.id AND r.academy_id = ${academyId}::uuid
           AND r.name = ${SystemRole.Instructor} AND r.is_system)`,
     ];
-    if (filter.isActive !== undefined) {
-      conditions.push(Prisma.sql`u.is_active = ${filter.isActive}`);
+    if (filter.status === InstructorStatus.Inactive) {
+      conditions.push(Prisma.sql`NOT u.is_active`);
+    } else if (filter.status !== undefined) {
+      const waiting = filter.status === InstructorStatus.Waiting;
+      conditions.push(Prisma.sql`u.is_active AND u.on_waiting_list = ${waiting}`);
     }
     if (filter.search) {
       conditions.push(Prisma.sql`(${Prisma.join(searchAlternatives(filter.search), ' OR ')})`);

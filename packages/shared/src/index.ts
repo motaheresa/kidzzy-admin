@@ -136,6 +136,10 @@ export const ErrorCode = {
   AnnouncementNoRecipients: 'ANNOUNCEMENT_NO_RECIPIENTS',
   /** The academy already has MATERIAL_LINKS_MAX material links (US-32). */
   MaterialLinksLimit: 'MATERIAL_LINKS_LIMIT',
+  /** The account is on the waiting list (SCRUM-89): only GET /auth/me works until the admin activates it. */
+  AccountWaiting: 'ACCOUNT_WAITING',
+  /** The instructor still teaches an active group, so they cannot be put on the waiting list. */
+  InstructorHasGroups: 'INSTRUCTOR_HAS_GROUPS',
   RateLimited: 'RATE_LIMITED',
   InternalError: 'INTERNAL_ERROR',
 } as const;
@@ -162,6 +166,17 @@ export const API_PREFIX = 'api/v1';
 
 export * from './permissions';
 
+/**
+ * Where an account stands (SCRUM-89), derived from the user row: inactive when deactivated, else
+ * waiting when on the waiting list, else active. Only the admin changes it.
+ */
+export const InstructorStatus = {
+  Active: 'active',
+  Waiting: 'waiting',
+  Inactive: 'inactive',
+} as const;
+export type InstructorStatus = (typeof InstructorStatus)[keyof typeof InstructorStatus];
+
 /** The signed-in user (openapi.yaml: Me), returned by POST /auth/login and GET /auth/me. */
 export interface Me {
   id: string;
@@ -176,6 +191,11 @@ export interface Me {
    * access token to be refreshed. The token's pendingEvaluation claim is this count > 0.
    */
   pendingEvaluations: number;
+  /**
+   * Active or waiting (a deactivated user cannot sign in), read from the database on every
+   * /auth/me, so the web opens the waiting screen at once (SCRUM-89).
+   */
+  status: InstructorStatus;
   academy: { id: string; name: string; timezone: string };
 }
 
@@ -342,7 +362,7 @@ export interface Instructor {
   name: string;
   email: string | null;
   phone: string | null;
-  isActive: boolean;
+  status: InstructorStatus;
   /** ISO 8601, UTC */
   createdAt: string;
 }
@@ -359,6 +379,8 @@ export interface InstructorCreate {
   phone?: string;
   /** The instructor's password, set by the admin (ADR-0018). */
   password: string;
+  /** active (the default) or waiting (SCRUM-89). */
+  status?: 'active' | 'waiting';
 }
 
 /** One weekly meeting of a group (openapi.yaml: ScheduleSlot). */
@@ -767,7 +789,7 @@ export interface SessionsReport {
 export interface InstructorsReportRow {
   instructorId: string;
   name: string;
-  isActive: boolean;
+  status: InstructorStatus;
   /** Active groups whose current instructor they are. */
   activeGroups: number;
   /** Sessions in the period held by them (the instructor on the session, not the group's current one). */
@@ -789,7 +811,7 @@ export interface InstructorsReportRow {
 
 /** The totals of an instructors report (openapi.yaml: InstructorsReportKpis). */
 export interface InstructorsReportKpis {
-  /** Active instructors among the rows. */
+  /** Rows with status active (not waiting, not inactive). */
   activeInstructors: number;
   held: number;
   /** Total real minutes; the screen shows hours. */

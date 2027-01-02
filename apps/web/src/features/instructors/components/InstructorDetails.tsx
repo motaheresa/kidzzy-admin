@@ -15,7 +15,7 @@ import {
 import { usePermissions } from '@/features/auth';
 import { formatDate } from '@/lib/format';
 import { useInstructor } from '../hooks/useInstructor';
-import { InstructorActiveToggle } from './InstructorActiveToggle';
+import { InstructorActions } from './InstructorActions';
 import { InstructorStatusBadge } from './InstructorStatusBadge';
 import { ResetPasswordButton } from './ResetPasswordButton';
 
@@ -54,7 +54,7 @@ export function InstructorDetails({ id }: { id: string }) {
     <div className="flex flex-col gap-6">
       <PageHeader
         title={data.name}
-        description={<InstructorStatusBadge isActive={data.isActive} />}
+        description={<InstructorStatusBadge status={data.status} />}
         actions={
           can('instructors.manage') && (
             <>
@@ -65,7 +65,7 @@ export function InstructorDetails({ id }: { id: string }) {
                 </Link>
               </Button>
               <ResetPasswordButton instructor={data} />
-              <InstructorActiveToggle instructor={data} />
+              <InstructorActions instructor={data} />
             </>
           )
         }

@@ -7,6 +7,7 @@ const row: InstructorRow & { passwordHash: string } = {
   email: 'mona@kidzzy.test',
   phone: null,
   isActive: true,
+  onWaitingList: false,
   createdAt: new Date('2026-10-16T08:30:00.000Z'),
   // A column the API must never show, even when a row carries it.
   passwordHash: '$argon2id$secret',
@@ -19,9 +20,14 @@ describe('instructor mapper', () => {
       name: 'Mona',
       email: 'mona@kidzzy.test',
       phone: null,
-      isActive: true,
+      status: 'active',
       createdAt: '2026-10-16T08:30:00.000Z',
     });
+  });
+
+  it('shows one status from the two flags (SCRUM-89)', () => {
+    expect(toInstructor({ ...row, onWaitingList: true }).status).toBe('waiting');
+    expect(toInstructor({ ...row, isActive: false, onWaitingList: true }).status).toBe('inactive');
   });
 
   it('adds the groups for the detail', () => {

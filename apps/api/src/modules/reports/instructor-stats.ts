@@ -1,11 +1,18 @@
-import type { InstructorsReportKpis, InstructorsReportRow } from '@kidzzy/shared';
+import {
+  InstructorStatus,
+  type InstructorsReportKpis,
+  type InstructorsReportRow,
+} from '@kidzzy/shared';
 import { sumMoney } from '../prisma/money';
+import { userStatus } from '../users/user-status';
 
 /** An instructor of the academy: a user holding the Instructor role. */
 export interface StatInstructor {
   id: string;
   name: string;
   isActive: boolean;
+  /** SCRUM-89: a waiting instructor is always shown, with status waiting. */
+  onWaitingList: boolean;
 }
 
 /** A held or cancelled session of the period: the instructor on it is who taught (or was to teach) it. */
@@ -78,7 +85,10 @@ export function buildInstructorStats(input: InstructorStatsInput): InstructorSta
     ];
 
     const hasMoney = payments.length + due.length + expected.length > 0;
-    if (!instructor.isActive && held.length + cancelled.length === 0 && !hasMoney) continue;
+    const status = userStatus(instructor);
+    if (status === InstructorStatus.Inactive && held.length + cancelled.length === 0 && !hasMoney) {
+      continue;
+    }
     const withTimes = held.filter((session) => session.actualStartedAt && session.actualEndedAt);
     const milliseconds = withTimes.reduce(
       (total, session) =>
@@ -99,7 +109,7 @@ export function buildInstructorStats(input: InstructorStatsInput): InstructorSta
     rows.push({
       instructorId: instructor.id,
       name: instructor.name,
-      isActive: instructor.isActive,
+      status,
       activeGroups: input.activeGroups.filter((group) => group.instructorId === instructor.id)
         .length,
       held: held.length,
@@ -118,7 +128,7 @@ export function buildInstructorStats(input: InstructorStatsInput): InstructorSta
   const dueRows = rows.flatMap((row) => (row.due.count > 0 ? [row.due] : []));
   return {
     kpis: {
-      activeInstructors: rows.filter((row) => row.isActive).length,
+      activeInstructors: rows.filter((row) => row.status === InstructorStatus.Active).length,
       held: rows.reduce((sum, row) => sum + row.held, 0),
       actualMinutes: rows.reduce((sum, row) => sum + row.actualMinutes, 0),
       paid: sumMoney(rows.map((row) => row.paid)),

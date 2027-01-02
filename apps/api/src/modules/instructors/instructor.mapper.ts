@@ -1,4 +1,5 @@
 import type { GroupRef, Instructor, InstructorDetail } from '@kidzzy/shared';
+import { userStatus } from '../users/user-status';
 import type { InstructorRow } from './instructor.repository';
 
 /** openapi.yaml: Instructor. Built field by field, so a new column never leaks into the API. */
@@ -8,7 +9,7 @@ export function toInstructor(row: InstructorRow): Instructor {
     name: row.name,
     email: row.email,
     phone: row.phone,
-    isActive: row.isActive,
+    status: userStatus(row),
     createdAt: row.createdAt.toISOString(),
   };
 }

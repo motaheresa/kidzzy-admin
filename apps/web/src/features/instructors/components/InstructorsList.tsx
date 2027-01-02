@@ -20,25 +20,33 @@ import { usePermissions } from '@/features/auth';
 import { useListParams } from '@/lib/hooks';
 import { INSTRUCTORS_PAGE_SIZE } from '../api/instructors.api';
 import { useInstructors } from '../hooks/useInstructors';
+import type { InstructorStatus } from '../types';
 import { InstructorStatusBadge } from './InstructorStatusBadge';
 
-const ACTIVE_FILTERS = [
-  { value: 'all', label: 'الكل', isActive: undefined },
-  { value: 'active', label: 'شغالين', isActive: true },
-  { value: 'inactive', label: 'متوقفين', isActive: false },
+const STATUS_FILTERS = [
+  { value: 'all', label: 'الكل' },
+  { value: 'active', label: 'شغالين' },
+  { value: 'waiting', label: 'في الانتظار' },
+  { value: 'inactive', label: 'متوقفين' },
 ] as const;
 
+/** The status in the URL, or undefined for any other value (an old or hand-typed link). */
+function readStatus(value: string | null): InstructorStatus | undefined {
+  return value === 'active' || value === 'waiting' || value === 'inactive' ? value : undefined;
+}
+
 /**
- * The instructors list (US-04): search by name, email or phone, the active filter and the
- * page, all kept in the URL; a table with a link to each instructor; empty and error states.
+ * The instructors list (US-04): search by name, email or phone, the status filter (SCRUM-89) and
+ * the page, all kept in the URL; a table with a link to each instructor; empty and error states.
  */
 export function InstructorsList() {
-  const { page, search, isActive, setPage, setSearch, setIsActive } = useListParams();
-  const instructors = useInstructors({ page, search, isActive });
+  const { page, search, setPage, setSearch, param, setParam } = useListParams();
+  const status = readStatus(param('status'));
+  const instructors = useInstructors({ page, search, status });
   const { can } = usePermissions();
   const canManage = can('instructors.manage');
-  const filtered = Boolean(search) || isActive !== undefined;
-  const filter = ACTIVE_FILTERS.find((f) => f.isActive === isActive)?.value ?? 'all';
+  const filtered = Boolean(search) || status !== undefined;
+  const filter = status ?? 'all';
 
   const addButton = canManage && (
     <Button asChild>
@@ -60,15 +68,17 @@ export function InstructorsList() {
         />
         <ToggleGroup
           type="single"
+          // Radix lays a toggle group out left to right unless it is told otherwise.
+          dir="rtl"
           aria-label="الحالة"
           value={filter}
           onValueChange={(value) => {
             // Radix sends "" when the selected item is clicked again; keep a filter selected.
-            const chosen = ACTIVE_FILTERS.find((f) => f.value === value);
-            if (chosen) setIsActive(chosen.isActive);
+            if (!value) return;
+            setParam('status', value === 'all' ? null : value);
           }}
         >
-          {ACTIVE_FILTERS.map((f) => (
+          {STATUS_FILTERS.map((f) => (
             <ToggleGroupItem key={f.value} value={f.value}>
               {f.label}
             </ToggleGroupItem>
@@ -126,7 +136,7 @@ export function InstructorsList() {
                     {instructor.phone ?? '—'}
                   </TableCell>
                   <TableCell>
-                    <InstructorStatusBadge isActive={instructor.isActive} />
+                    <InstructorStatusBadge status={instructor.status} />
                   </TableCell>
                 </TableRow>
               ))}

@@ -1,4 +1,14 @@
-import { IsEmail, IsNotEmpty, IsString, MaxLength, MinLength, ValidateIf } from 'class-validator';
+import {
+  IsEmail,
+  IsIn,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+  ValidateIf,
+} from 'class-validator';
+import { InstructorStatus } from '@kidzzy/shared';
 import { IsPhone } from '../../../common/validation/is-phone';
 import { Trim } from '../../../common/validation/transforms';
 
@@ -37,4 +47,9 @@ export class CreateInstructorDto {
   @MinLength(8)
   @MaxLength(128)
   password!: string;
+
+  /** active (the default) or waiting (SCRUM-89). A new account is never inactive. */
+  @IsOptional()
+  @IsIn([InstructorStatus.Active, InstructorStatus.Waiting])
+  status?: 'active' | 'waiting';
 }

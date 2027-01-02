@@ -22,6 +22,7 @@ const admin: Me = {
     'students.read:any',
   ],
   pendingEvaluations: 0,
+  status: 'active',
   academy: { id: 'a1', name: 'KidzzyCoders', timezone: 'Africa/Cairo' },
 };
 const instructorUser: Me = {
@@ -51,7 +52,7 @@ const ana: Instructor = {
   name: 'Ana',
   email: 'ana@test.local',
   phone: null,
-  isActive: true,
+  status: 'active',
   createdAt: '2026-10-16T08:30:00.000Z',
 };
 
@@ -183,7 +184,7 @@ describe('create group', () => {
       schedule: [{ weekday: 0, startTime: '16:00', durationMin: 60 }],
     });
     expect(calls.find((c) => c.url.pathname.endsWith('/instructors'))?.url.search).toContain(
-      'isActive=true',
+      'status=active',
     );
   });
 

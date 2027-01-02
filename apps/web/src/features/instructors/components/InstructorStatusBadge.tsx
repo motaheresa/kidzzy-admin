@@ -1,6 +1,17 @@
 import { Badge } from '@/components/ui';
+import type { InstructorStatus } from '../types';
 
-/** Active or deactivated, as a badge. */
-export function InstructorStatusBadge({ isActive }: { isActive: boolean }) {
-  return isActive ? <Badge variant="success">شغال</Badge> : <Badge variant="neutral">متوقف</Badge>;
+const BADGES: Record<
+  InstructorStatus,
+  { label: string; variant: 'success' | 'warning' | 'neutral' }
+> = {
+  active: { label: 'شغال', variant: 'success' },
+  waiting: { label: 'في الانتظار', variant: 'warning' },
+  inactive: { label: 'متوقف', variant: 'neutral' },
+};
+
+/** Active, on the waiting list (SCRUM-89) or deactivated, as a badge. */
+export function InstructorStatusBadge({ status }: { status: InstructorStatus }) {
+  const { label, variant } = BADGES[status];
+  return <Badge variant={variant}>{label}</Badge>;
 }

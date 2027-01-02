@@ -14,6 +14,7 @@ const me = {
   roles: ['Admin'],
   permissions: [],
   pendingEvaluations: 0,
+  status: 'active',
   academy: { id: 'a1', name: 'KidzzyCoders', timezone: 'Africa/Cairo' },
 };
 const json = (status: number, body: unknown) =>

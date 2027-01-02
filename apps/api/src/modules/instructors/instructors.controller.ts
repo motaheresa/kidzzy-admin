@@ -71,6 +71,14 @@ export class InstructorsController {
     return this.instructors.resetPassword(id, dto.password);
   }
 
+  /** Active or inactive to waiting (SCRUM-89); 409 INSTRUCTOR_HAS_GROUPS while they teach a group. */
+  @RequirePermission('instructors.manage')
+  @Post(':id/waitlist')
+  @HttpCode(HttpStatus.OK)
+  waitlist(@Param('id', ParseUUIDPipe) id: string): Promise<Instructor> {
+    return this.instructors.waitlist(id);
+  }
+
   @RequirePermission('instructors.manage')
   @Post(':id/reactivate')
   @HttpCode(HttpStatus.OK)

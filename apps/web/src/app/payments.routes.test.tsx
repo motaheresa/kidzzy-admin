@@ -32,6 +32,7 @@ const admin: Me = {
     'instructors.read:any',
   ],
   pendingEvaluations: 0,
+  status: 'active',
   academy: { id: 'a1', name: 'KidzzyCoders', timezone: 'Africa/Cairo' },
 };
 const instructorUser: Me = {
@@ -198,7 +199,7 @@ describe('an instructor’s plan, per group (US-21, ADR-0015)', () => {
     name: 'Ana',
     email: 'ana@test.local',
     phone: null,
-    isActive: true,
+    status: 'active',
     createdAt: '2026-10-16T08:30:00.000Z',
     groups: [],
   };
@@ -415,7 +416,7 @@ describe('an instructor’s cycles, per group (US-24, US-25)', () => {
     name: 'Ana',
     email: 'ana@test.local',
     phone: null,
-    isActive: true,
+    status: 'active',
     createdAt: '2026-10-16T08:30:00.000Z',
     groups: [],
   };
@@ -558,7 +559,7 @@ describe('recording a payment (US-23)', () => {
     name: 'Ana',
     email: 'ana@test.local',
     phone: null,
-    isActive: true,
+    status: 'active',
     createdAt: '2026-10-16T08:30:00.000Z',
     groups: [],
   };
@@ -772,7 +773,7 @@ describe('editing the starting point of a first cycle (US-36)', () => {
     name: 'Ana',
     email: 'ana@test.local',
     phone: null,
-    isActive: true,
+    status: 'active',
     createdAt: '2026-10-16T08:30:00.000Z',
     groups: [],
   };

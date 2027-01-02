@@ -10,6 +10,7 @@ const user: UserWithAccess = {
   name: 'Mona',
   email: 'mona@test.local',
   phone: null,
+  onWaitingList: false,
   academy: { id: 'a1', name: 'KidzzyCoders', timezone: 'Africa/Cairo' },
   roles: [
     role('Instructor', ['sessions.read:own', 'materials.read:any']),
@@ -18,6 +19,11 @@ const user: UserWithAccess = {
 };
 
 describe('toMe', () => {
+  it('says active, or waiting for a user on the waiting list (SCRUM-89)', () => {
+    expect(toMe(user, 0).status).toBe('active');
+    expect(toMe({ ...user, onWaitingList: true }, 0).status).toBe('waiting');
+  });
+
   it('sorts roles and permissions, and lists a permission granted twice once', () => {
     const me = toMe(user, 0);
     expect(me.roles).toEqual(['Admin', 'Instructor']);
@@ -41,6 +47,7 @@ describe('toMe', () => {
         'permissions',
         'phone',
         'roles',
+        'status',
       ].sort(),
     );
     expect(Object.keys(me.academy).sort()).toEqual(['id', 'name', 'timezone']);

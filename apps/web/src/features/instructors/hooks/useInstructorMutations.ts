@@ -3,12 +3,19 @@ import { toast } from 'sonner';
 import { useApiMutation, useQueryClient, type QueryClient } from '@/lib/query';
 import {
   createInstructor,
+  changeInstructorStatus,
   resetInstructorPassword,
-  setInstructorActive,
   updateInstructor,
 } from '../api/instructors.api';
 import { instructorKeys } from '../api/instructors.keys';
-import type { Instructor, InstructorCreate, InstructorDetail, InstructorUpdate } from '../types';
+import type {
+  Instructor,
+  InstructorCreate,
+  InstructorDetail,
+  InstructorStatus,
+  InstructorStatusAction,
+  InstructorUpdate,
+} from '../types';
 
 /** After a change: every list page is stale, and the detail takes the new values at once. */
 function applyChange(queryClient: QueryClient, instructor: Instructor) {
@@ -59,14 +66,25 @@ export function useResetInstructorPassword(id: string) {
   });
 }
 
-/** Deactivating (false) or reactivating (true). An error is toasted by the global reporter. */
-export function useSetInstructorActive(id: string) {
+const STATUS_TOASTS: Record<InstructorStatus, string> = {
+  active: 'المدرس بقى شغال',
+  waiting: 'المدرس اتحط في قايمة الانتظار',
+  inactive: 'الحساب اتقفل',
+};
+
+/**
+ * Moving an instructor to another status (SCRUM-89). With `showErrorsHere` the caller shows the
+ * error itself (the dialog, for the 409 INSTRUCTOR_HAS_GROUPS); otherwise the global reporter
+ * toasts it.
+ */
+export function useChangeInstructorStatus(id: string, { showErrorsHere = false } = {}) {
   const queryClient = useQueryClient();
-  return useApiMutation<Instructor, boolean>({
-    mutationFn: (active) => setInstructorActive(id, active),
+  return useApiMutation<Instructor, InstructorStatusAction>({
+    mutationFn: (action) => changeInstructorStatus(id, action),
+    meta: showErrorsHere ? { errorHandling: 'local' } : undefined,
     onSuccess: async (instructor) => {
       await applyChange(queryClient, instructor);
-      toast.success(instructor.isActive ? 'المدرس رجع شغال' : 'المدرس اتوقف');
+      toast.success(STATUS_TOASTS[instructor.status]);
     },
   });
 }

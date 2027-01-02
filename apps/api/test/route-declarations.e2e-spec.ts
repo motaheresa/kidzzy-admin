@@ -7,6 +7,7 @@ import { AppModule } from '../src/app.module';
 import {
   accessDeclarationsOf,
   isAllowedDuringEvaluation,
+  isAllowedWhileWaiting,
 } from '../src/modules/auth/access.decorators';
 
 // Fail closed (CLAUDE.md, Authorization): every route of the REAL app must declare exactly one of
@@ -45,6 +46,7 @@ describe('Route access declarations (e2e)', () => {
             route: `${RequestMethod[method]} /${segments.join('/')}`,
             declarations: accessDeclarationsOf(handler, controller),
             allowedDuringEvaluation: isAllowedDuringEvaluation(handler),
+            allowedWhileWaiting: isAllowedWhileWaiting(handler),
           },
         ];
       });
@@ -70,6 +72,16 @@ describe('Route access declarations (e2e)', () => {
     expect(changePassword?.declarations).toEqual([
       { kind: 'permission', action: 'account.change_password' },
     ]);
+  });
+
+  it('only GET /auth/me works while the account is on the waiting list (SCRUM-89)', () => {
+    // Adding @AllowedWhileWaiting() to any other route fails here, by name: a waiting account
+    // reaches no data until the admin activates it. Logout is @Public(), so it never waits.
+    const allowed = routes()
+      .filter((r) => r.allowedWhileWaiting)
+      .map((r) => r.route)
+      .sort();
+    expect(allowed).toEqual(['GET /auth/me']);
   });
 
   it('only these routes work while an evaluation must be written (US-42)', () => {

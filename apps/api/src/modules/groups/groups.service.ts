@@ -61,6 +61,8 @@ export class GroupsService {
   /** The group and its slots in one transaction. */
   @Transactional()
   async create(dto: CreateGroupDto): Promise<Group> {
+    // Locked first, so a move to the waiting list cannot cross this check (SCRUM-89).
+    await this.instructors.lock(dto.instructorId);
     if (!(await this.instructors.findAssignable(dto.instructorId))) {
       throw notAssignable();
     }
@@ -107,6 +109,8 @@ export class GroupsService {
     const newInstructor =
       dto.instructorId !== undefined && dto.instructorId !== group.instructor.id;
     if (newInstructor) {
+      // Locked first, so a move to the waiting list cannot cross this check (SCRUM-89).
+      await this.instructors.lock(dto.instructorId!);
       if (!(await this.instructors.findAssignable(dto.instructorId!))) throw notAssignable();
       changes.instructorId = dto.instructorId;
     }
@@ -166,7 +170,7 @@ function notAssignable(): AppException {
   return new AppException(
     ErrorCode.InstructorNotAssignable,
     HttpStatus.UNPROCESSABLE_ENTITY,
-    'The instructor must be an active instructor of this academy',
+    'The instructor must be an active instructor of this academy (not waiting or deactivated)',
     [{ field: 'instructorId', message: 'The instructor is not active' }],
   );
 }

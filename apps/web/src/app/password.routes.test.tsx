@@ -22,6 +22,7 @@ const base: Me = {
     'students.read:any',
   ],
   pendingEvaluations: 0,
+  status: 'active',
   academy: { id: 'a1', name: 'KidzzyCoders', timezone: 'Africa/Cairo' },
 };
 const instructorUser: Me = {
@@ -170,7 +171,7 @@ describe('reset by the admin', () => {
     name: 'Mona Adel',
     email: 'mona.adel@test.local',
     phone: null,
-    isActive: true,
+    status: 'active',
     createdAt: '2026-10-16T08:30:00.000Z',
     groups: [],
   };

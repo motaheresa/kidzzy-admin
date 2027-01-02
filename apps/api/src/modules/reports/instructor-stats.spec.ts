@@ -5,9 +5,10 @@ import {
   type StatInstructor,
 } from './instructor-stats';
 
-const ana: StatInstructor = { id: 'ana', name: 'Ana', isActive: true };
-const omar: StatInstructor = { id: 'omar', name: 'Omar', isActive: true };
-const retired: StatInstructor = { id: 'zed', name: 'Zed', isActive: false };
+const ana: StatInstructor = { id: 'ana', name: 'Ana', isActive: true, onWaitingList: false };
+const omar: StatInstructor = { id: 'omar', name: 'Omar', isActive: true, onWaitingList: false };
+const retired: StatInstructor = { id: 'zed', name: 'Zed', isActive: false, onWaitingList: false };
+const reserve: StatInstructor = { id: 'rea', name: 'Rea', isActive: true, onWaitingList: true };
 
 let counter = 0;
 function held(
@@ -178,7 +179,7 @@ describe('buildInstructorStats', () => {
         { payments: [{ instructorId: 'zed', amount: '100.00' }] },
       ]) {
         const result = stats({ instructors: [ana, retired], ...input });
-        expect(row(result, 'zed')).toMatchObject({ isActive: false });
+        expect(row(result, 'zed')).toMatchObject({ status: 'inactive' });
       }
     });
 
@@ -188,7 +189,7 @@ describe('buildInstructorStats', () => {
         dueCycles: [{ instructorId: 'zed', amount: '1500.00' }],
       });
       expect(row(result, 'zed')).toMatchObject({
-        isActive: false,
+        status: 'inactive',
         held: 0,
         due: { count: 1, total: '1500.00' },
       });
@@ -210,8 +211,15 @@ describe('buildInstructorStats', () => {
         instructors: [ana, retired],
         completions: [{ kind: 'instructor', payeeId: 'zed', amount: '1200.00' }],
       });
-      expect(row(result, 'zed')).toMatchObject({ isActive: false, expected: '1200.00' });
+      expect(row(result, 'zed')).toMatchObject({ status: 'inactive', expected: '1200.00' });
       expect(result.kpis.expectedOutflow).toBe('1200.00');
+    });
+
+    it('lists a waiting instructor with nothing to show, and does not count them as active (SCRUM-89)', () => {
+      const result = stats({ instructors: [ana, reserve] });
+      expect(row(result, 'rea')).toMatchObject({ status: 'waiting', held: 0 });
+      expect(row(result, 'ana')).toMatchObject({ status: 'active' });
+      expect(result.kpis.activeInstructors).toBe(1);
     });
 
     it('does not list an inactive instructor for a student who has the same id', () => {

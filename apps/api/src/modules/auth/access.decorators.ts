@@ -24,6 +24,22 @@ export const SignedIn = () => SetMetadata(SIGNED_IN_KEY, true);
  */
 export const RequirePermission = (action: PermissionAction) => SetMetadata(PERMISSION_KEY, action);
 
+export const ALLOWED_WHILE_WAITING_KEY = 'access:allowedWhileWaiting';
+
+/**
+ * A signed-in route that still works while the account is on the waiting list (SCRUM-89): only
+ * /auth/me, which the web needs to show the waiting screen. Every other non-public route answers
+ * 403 ACCOUNT_WAITING until the admin activates the account. It is not an access rule: the route
+ * still declares exactly one of the three above. test/route-declarations.e2e-spec.ts pins the
+ * list by name.
+ */
+export const AllowedWhileWaiting = () => SetMetadata(ALLOWED_WHILE_WAITING_KEY, true);
+
+/** True when the handler is marked @AllowedWhileWaiting() (never the class). */
+export function isAllowedWhileWaiting(handler: DecoratedTarget): boolean {
+  return Reflect.getMetadata(ALLOWED_WHILE_WAITING_KEY, handler) === true;
+}
+
 export const ALLOWED_DURING_EVALUATION_KEY = 'access:allowedDuringEvaluation';
 
 /**

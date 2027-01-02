@@ -4,6 +4,7 @@ import type {
   InstructorCreate,
   InstructorDetail,
   InstructorListParams,
+  InstructorStatusAction,
   InstructorUpdate,
   Page,
 } from '../types';
@@ -15,7 +16,7 @@ export const INSTRUCTORS_PAGE_SIZE = 20;
 
 const path = (id: string) => `/instructors/${encodeURIComponent(id)}`;
 
-/** GET /instructors: one page, with the search and the active filter when set. */
+/** GET /instructors: one page, with the search and the status filter when set. */
 export function listInstructors(
   params: InstructorListParams,
   signal?: AbortSignal,
@@ -25,13 +26,16 @@ export function listInstructors(
     pageSize: String(INSTRUCTORS_PAGE_SIZE),
   });
   if (params.search) query.set('search', params.search);
-  if (params.isActive !== undefined) query.set('isActive', String(params.isActive));
+  if (params.status) query.set('status', params.status);
   return http.get<Page<Instructor>>(`/instructors?${query.toString()}`, { signal });
 }
 
-/** GET /instructors?isActive=true: every active instructor (up to 100), for a choice list. */
+/**
+ * GET /instructors?status=active: every active instructor (up to 100), for a choice list. A
+ * waiting or deactivated instructor cannot be given a group (SCRUM-89).
+ */
 export function listActiveInstructors(signal?: AbortSignal): Promise<Page<Instructor>> {
-  return http.get<Page<Instructor>>('/instructors?isActive=true&pageSize=100', { signal });
+  return http.get<Page<Instructor>>('/instructors?status=active&pageSize=100', { signal });
 }
 
 /** GET /instructors/{id}: the instructor with their groups. */
@@ -54,7 +58,10 @@ export function resetInstructorPassword(id: string, password: string): Promise<v
   return http.post<void>(`${path(id)}/reset-password`, { password });
 }
 
-/** POST /instructors/{id}/deactivate or /reactivate. */
-export function setInstructorActive(id: string, active: boolean): Promise<Instructor> {
-  return http.post<Instructor>(`${path(id)}/${active ? 'reactivate' : 'deactivate'}`);
+/** POST /instructors/{id}/waitlist, /reactivate or /deactivate (SCRUM-89). */
+export function changeInstructorStatus(
+  id: string,
+  action: InstructorStatusAction,
+): Promise<Instructor> {
+  return http.post<Instructor>(`${path(id)}/${action}`);
 }

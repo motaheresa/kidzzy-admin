@@ -1,7 +1,11 @@
 import { CanActivate, ExecutionContext, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ErrorCode } from '@kidzzy/shared';
 import { AppException } from '../../common/errors/app.exception';
-import { accessDeclarationsOf, isAllowedDuringEvaluation } from './access.decorators';
+import {
+  accessDeclarationsOf,
+  isAllowedDuringEvaluation,
+  isAllowedWhileWaiting,
+} from './access.decorators';
 import type { AuthenticatedRequest } from './jwt-auth.guard';
 import { scopeOf } from './permission-scope';
 
@@ -10,8 +14,10 @@ import { scopeOf } from './permission-scope';
  * access rule each route declares, using the permission keys carried in the access token: no
  * database query per request.
  *
- * While the token says pendingEvaluation, every non-public route answers 403 EVALUATION_REQUIRED,
- * except those marked @AllowedDuringEvaluation() (US-42).
+ * While the token says waitingList, every non-public route answers 403 ACCOUNT_WAITING, except
+ * those marked @AllowedWhileWaiting() (SCRUM-89). Then, while it says pendingEvaluation, every
+ * non-public route answers 403 EVALUATION_REQUIRED, except those marked @AllowedDuringEvaluation()
+ * (US-42).
  *
  * Fail closed: a route that declares no rule, or more than one, is refused (and logged), so a
  * forgotten decorator can never open a route. test/route-declarations.e2e-spec.ts catches it
@@ -40,6 +46,15 @@ export class PermissionsGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<Partial<AuthenticatedRequest>>();
     // JwtAuthGuard sets req.auth on every non-public route; without it, refuse.
     if (!request.auth) throw unauthenticated();
+    // A waiting account reaches nothing but /auth/me (SCRUM-89). Checked first: it is about the
+    // account itself, and the admin is the only one who can lift it.
+    if (request.auth.waitingList && !isAllowedWhileWaiting(handler)) {
+      throw new AppException(
+        ErrorCode.AccountWaiting,
+        HttpStatus.FORBIDDEN,
+        'The account is on the waiting list',
+      );
+    }
     // An evaluation must be written before anything else (US-42). Checked before the permission,
     // so the client learns the reason it can act on.
     if (request.auth.pendingEvaluation && !isAllowedDuringEvaluation(handler)) {

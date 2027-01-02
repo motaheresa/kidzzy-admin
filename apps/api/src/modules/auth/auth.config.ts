@@ -48,6 +48,12 @@ export interface AccessTokenPayload {
    * the database at login and at every refresh, like perms; the guard never queries.
    */
   pendingEvaluation: boolean;
+  /**
+   * The account is on the waiting list (SCRUM-89). While it is true, PermissionsGuard only lets the
+   * routes marked @AllowedWhileWaiting() through. Written from the user row at login and at every
+   * refresh, like perms; the guard never queries.
+   */
+  waitingList: boolean;
 }
 
 /**
@@ -57,14 +63,15 @@ export interface AccessTokenPayload {
  */
 export function isAccessTokenPayload(value: unknown): value is AccessTokenPayload {
   if (typeof value !== 'object' || value === null) return false;
-  const { sub, aid, sid, perms, pendingEvaluation } = value as Record<string, unknown>;
+  const { sub, aid, sid, perms, pendingEvaluation, waitingList } = value as Record<string, unknown>;
   return (
     typeof sub === 'string' &&
     typeof aid === 'string' &&
     typeof sid === 'string' &&
     Array.isArray(perms) &&
     perms.every((key) => typeof key === 'string') &&
-    typeof pendingEvaluation === 'boolean'
+    typeof pendingEvaluation === 'boolean' &&
+    typeof waitingList === 'boolean'
   );
 }
 
