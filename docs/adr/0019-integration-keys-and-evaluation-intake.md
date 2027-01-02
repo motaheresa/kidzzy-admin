@@ -29,8 +29,9 @@ A scheduled Claude task reviews each recorded Google Meet session every night an
 **Matching by meet code.** Marking a session Held takes its Meet link: required for an instructor, optional for the admin. The link is validated and only its code is stored on the session.
 
 - The code is the only identifier both the recording and our session have.
-- An evaluation links to the newest Held session of that code whose scheduled start is not after the recording time, and to that session's own instructor, not the group's current one. With no such session it stays unlinked, and the admin can link it by hand.
-- A group usually keeps the same Meet link every week. So when a session gets its code (Held, or corrected), it also takes every evaluation of that code recorded at or after its start that is unlinked, or that was linked automatically to an earlier session.
+- An evaluation links to the newest Held session of that code whose scheduled start is not after the recording time plus a 30-minute grace (`EARLY_RECORDING_GRACE_MINUTES`), and to that session's own instructor, not the group's current one. With no such session it stays unlinked, and the admin can link it by hand.
+- **Why the grace:** an instructor often opens the Meet, and starts its recording, a few minutes before the scheduled time, so the recording time can be earlier than the session's start. Without the grace, such a recording would go to last week's session of the same reused code. Thirty minutes covers an early start and is far shorter than the week between two sessions of a group, so it never reaches the next session.
+- A group usually keeps the same Meet link every week. So when a session gets its code (Held, or corrected), it also takes every evaluation of that code recorded at or after its start minus the same 30 minutes that is unlinked, or that was linked automatically to an earlier session.
 - A link the admin made by hand never moves.
 - Undoing a Held session unlinks its evaluations.
 - The same meet code and recording time sent twice is the same evaluation: the second answers 200 with the stored row.

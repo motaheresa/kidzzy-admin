@@ -321,6 +321,48 @@ describe('Session evaluations (e2e)', () => {
       expect(evaluation.linkedManually).toBe(false);
     });
 
+    it('links a recording started 5 minutes early to that session, not to last week’s', async () => {
+      const a = await setup('early');
+      const g = await group(a);
+      const lastWeek = await sessionAt(g.id, '2027-01-03T15:00:00.000Z', 0);
+      const today = await sessionAt(g.id, '2027-01-10T15:00:00.000Z', 1);
+      for (const s of [lastWeek, today]) await hold(a, s.id, link(CODE)).expect(200);
+
+      // The recording began at 14:55, five minutes before the scheduled 15:00 (grace 30 minutes).
+      const res = await send(a.key, intake({ recordedAt: '2027-01-10T14:55:00Z' })).expect(201);
+      expect((res.body as SessionEvaluation).session?.id).toBe(today.id);
+    });
+
+    it('does not stretch the grace: a recording 31 minutes early is not that session’s', async () => {
+      const a = await setup('too-early');
+      const g = await group(a);
+      const lastWeek = await sessionAt(g.id, '2027-01-03T15:00:00.000Z', 0);
+      const today = await sessionAt(g.id, '2027-01-10T15:00:00.000Z', 1);
+      for (const s of [lastWeek, today]) await hold(a, s.id, link(CODE)).expect(200);
+
+      const res = await send(a.key, intake({ recordedAt: '2027-01-10T14:29:00Z' })).expect(201);
+      expect((res.body as SessionEvaluation).session?.id).toBe(lastWeek.id);
+    });
+
+    it('moves a recording 10 minutes early from last week’s session when today’s is marked Held', async () => {
+      const a = await setup('early-relink');
+      const g = await group(a);
+      const lastWeek = await sessionAt(g.id, '2027-01-03T15:00:00.000Z', 0);
+      const today = await sessionAt(g.id, '2027-01-10T15:00:00.000Z', 1);
+      await hold(a, lastWeek.id, link(CODE)).expect(200);
+
+      // Today's session is not Held yet, so the recording goes to last week's for now.
+      const evaluation = (
+        await send(a.key, intake({ recordedAt: '2027-01-10T14:50:00Z' })).expect(201)
+      ).body as SessionEvaluation;
+      expect(evaluation.session?.id).toBe(lastWeek.id);
+
+      await hold(a, today.id, link(CODE)).expect(200);
+      const moved = await evaluationOf(a, evaluation.id);
+      expect(moved.session?.id).toBe(today.id);
+      expect(moved.linkedManually).toBe(false);
+    });
+
     it('is unlinked with no Held session, and links when one is marked Held later', async () => {
       const a = await setup('later');
       const g = await group(a);

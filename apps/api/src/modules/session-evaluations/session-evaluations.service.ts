@@ -23,8 +23,9 @@ import { SessionEvaluationRepository } from './session-evaluation.repository';
 
 /**
  * Session evaluations from the nightly task (SCRUM-90, ADR-0019). The task sends one per recorded
- * meeting; it is linked to the newest Held session with that meet code that started at or before
- * the recording, and to that session's own instructor (not the group's current one). Nothing is
+ * meeting; it is linked to the newest Held session with that meet code whose scheduled start is
+ * not after the recording plus a 30-minute grace (EARLY_RECORDING_GRACE_MINUTES: a recording often
+ * starts a little early), and to that session's own instructor (not the group's current one). Nothing is
  * shown to an instructor and nobody is notified here: delivery is SCRUM-91.
  *
  * It registers in SessionHeldHooks, so marking a session Held (or giving it a meet code) and

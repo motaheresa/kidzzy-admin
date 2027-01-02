@@ -2655,7 +2655,8 @@ paths:
       description: >-
         Authenticated by an integration key (Authorization: Bearer), the only route a key reaches; a missing, unknown or
         revoked key is 401. The key's academy is the tenant. The evaluation links to the newest Held session with that
-        meet code whose start is not after recordedAt, and to that session's instructor; with none, it is unlinked.
+        meet code whose scheduled start is not after recordedAt plus 30 minutes (a recording often starts a little
+        before the scheduled time), and to that session's instructor; with none, it is unlinked.
         The same meetCode and recordedAt again answers 200 with the stored evaluation unchanged; a new one answers 201.
         Nobody is notified. 60 requests a minute per key, then 429.
       operationId: receiveSessionEvaluation

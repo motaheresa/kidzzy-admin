@@ -5,6 +5,7 @@ import type { Prisma } from '../../generated/prisma/client';
 import type { PageWindow } from '../../common/pagination/page';
 import type { TenantTransactionalAdapter } from '../prisma/transaction';
 import { TenantContext } from '../tenancy/tenant-context';
+import { EARLY_RECORDING_GRACE_MS } from './session-evaluation.constants';
 
 const SUMMARY_SELECT = {
   id: true,
@@ -73,13 +74,16 @@ export class SessionEvaluationRepository {
   ) {}
 
   /**
-   * The newest Held session with this meet code that started at or before the recording: the
-   * session the recording is of. Ties at the same start go to the highest id, so the answer is
-   * always the same.
+   * The newest Held session with this meet code whose scheduled start is not after the recording
+   * plus EARLY_RECORDING_GRACE_MINUTES (30): the session the recording is of. The grace is there
+   * because a recording often starts a few minutes before the scheduled time; without it, such a
+   * recording would go to last week's session of the same code. Ties at the same start go to the
+   * highest id, so the answer is always the same.
    */
   findMatchingSession(meetCode: string, recordedAt: Date): Promise<LinkTarget | null> {
+    const latestStart = new Date(recordedAt.getTime() + EARLY_RECORDING_GRACE_MS);
     return this.txHost.tx.session.findFirst({
-      where: { status: 'held', meetCode, scheduledAt: { lte: recordedAt } },
+      where: { status: 'held', meetCode, scheduledAt: { lte: latestStart } },
       orderBy: [{ scheduledAt: 'desc' }, { id: 'desc' }],
       select: { id: true, instructorId: true, scheduledAt: true, meetCode: true },
     });
@@ -138,18 +142,20 @@ export class SessionEvaluationRepository {
 
   /**
    * A session got its meet code (Held, or a correction): it takes every evaluation of that code
-   * recorded at or after its start that is unlinked, or linked automatically to a session that
-   * started earlier. A group keeps its Meet link every week, so an evaluation that arrived before
+   * recorded at or after its start minus EARLY_RECORDING_GRACE_MINUTES (30, the same grace as the
+   * intake: a recording may begin before the scheduled time) that is unlinked, or linked
+   * automatically to a session that started earlier. A group keeps its Meet link every week, so an evaluation that arrived before
    * today's session was marked Held went to last week's; it moves here now. A link the admin made
    * by hand never moves. Returns how many moved.
    */
   async linkToSession(session: LinkTarget, at: Date): Promise<number> {
     if (!session.meetCode) return 0;
     const academyId = this.tenant.requireAcademyId();
+    const earliestRecording = new Date(session.scheduledAt.getTime() - EARLY_RECORDING_GRACE_MS);
     const result = await this.txHost.tx.sessionEvaluation.updateMany({
       where: {
         meetCode: session.meetCode,
-        recordedAt: { gte: session.scheduledAt },
+        recordedAt: { gte: earliestRecording },
         OR: [
           { sessionId: null },
           { linkedManually: false, session: { scheduledAt: { lt: session.scheduledAt } } },
