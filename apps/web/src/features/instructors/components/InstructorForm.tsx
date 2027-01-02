@@ -2,21 +2,21 @@ import { KeyRoundIcon } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Alert, Button, FormField } from '@/components/ui';
 import type { AppError } from '@/lib/errors';
-import { generateTemporaryPassword } from '../temporary-password';
+import { generatePassword } from '../password';
 
 export interface InstructorFormValues {
   name: string;
   /** Empty when not given. */
   email: string;
   phone: string;
-  temporaryPassword: string;
+  password: string;
 }
 
 const EMAIL_OR_PHONE = 'اكتب ايميل او رقم موبايل، واحد منهم على الاقل';
 
 /**
  * The instructor's data, for both create and edit. The values are trimmed; the caller turns
- * them into the API body. With `askPassword`, it also asks for the temporary password, with a
+ * them into the API body. With `askPassword`, it also asks for the password (ADR-0018), with a
  * button that generates one (shown in clear text, because the admin passes it on).
  *
  * The API decides what is valid and the form shows its answer under each field (AppError
@@ -42,7 +42,7 @@ export function InstructorForm({
     name: initial?.name ?? '',
     email: initial?.email ?? '',
     phone: initial?.phone ?? '',
-    temporaryPassword: '',
+    password: '',
   });
   const [missingLogin, setMissingLogin] = useState(false);
   const fieldErrors = error?.fieldErrors ?? {};
@@ -56,7 +56,7 @@ export function InstructorForm({
       name: values.name.trim(),
       email: values.email.trim(),
       phone: values.phone.trim(),
-      temporaryPassword: values.temporaryPassword,
+      password: values.password,
     };
     const noLogin = !trimmed.email && !trimmed.phone;
     setMissingLogin(noLogin);
@@ -101,23 +101,23 @@ export function InstructorForm({
       {askPassword && (
         <div className="flex flex-col gap-2">
           <FormField
-            label="كلمة سر مؤقتة"
-            name="temporaryPassword"
+            label="كلمة السر"
+            name="password"
             type="text"
             dir="ltr"
             autoComplete="off"
             spellCheck={false}
             className="text-start font-mono"
-            hint="8 حروف على الاقل. ابعتها للمدرس، وهو هيغيرها اول ما يدخل."
+            hint="8 حروف على الاقل. ابعتها للمدرس، وهو هيدخل بيها."
             required
-            value={values.temporaryPassword}
-            onChange={(e) => set('temporaryPassword')(e.target.value)}
-            error={fieldErrors.temporaryPassword}
+            value={values.password}
+            onChange={(e) => set('password')(e.target.value)}
+            error={fieldErrors.password}
           />
           <Button
             variant="outline"
             className="self-start"
-            onClick={() => set('temporaryPassword')(generateTemporaryPassword())}
+            onClick={() => set('password')(generatePassword())}
           >
             <KeyRoundIcon aria-hidden="true" />
             اعمل كلمة سر

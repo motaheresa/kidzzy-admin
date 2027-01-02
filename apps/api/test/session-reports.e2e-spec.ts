@@ -5,9 +5,8 @@ import type { App } from 'supertest/types';
 import { AttendanceRepository } from '../src/modules/attendance/attendance.repository';
 import { PrismaService } from '../src/modules/prisma/prisma.service';
 import * as format from '../src/modules/session-reports/session-report.format';
-import { SessionReportJob } from '../src/modules/session-reports/session-report.job';
 import { SessionReportService } from '../src/modules/session-reports/session-report.service';
-import { TenantContext } from '../src/modules/tenancy/tenant-context';
+import { SessionReminderJob } from '../src/modules/sessions/session-reminder.job';
 import {
   createAcademy,
   createTestApp,
@@ -17,8 +16,8 @@ import {
   removeAcademy,
 } from './helpers';
 
-// The session reports to the admins (SCRUM-43): held and cancelled inside the write, "not marked
-// yet" on the tick. The clock is a variable so a test can move it.
+// The session reports to the admins (SCRUM-43): held and cancelled inside the write. The "not
+// marked yet" report was removed (SCRUM-88). The clock is a variable so a test can move it.
 const NOW = new Date('2026-10-22T10:00:00.000Z');
 
 describe('Session reports (e2e)', () => {
@@ -41,7 +40,6 @@ describe('Session reports (e2e)', () => {
   const server = () => app.getHttpServer();
   const api = (path: string) => `/api/v1${path}`;
   const as = (token: string) => ({ Cookie: `access_token=${token}` });
-  const job = () => app.get(SessionReportJob);
 
   async function login(name: string): Promise<string> {
     const res = await request(server())
@@ -351,118 +349,47 @@ describe('Session reports (e2e)', () => {
     });
   });
 
-  describe('not marked yet', () => {
+  describe('a session nobody marked', () => {
     afterEach(() => {
       current = NOW;
     });
 
-    it('is sent by the tick two hours after the session ended, and only once', async () => {
+    it('sends no report and no notification, however long after its end (SCRUM-88)', async () => {
       const group = await newGroup();
-      // 05:00Z to 06:00Z; two hours after the end is 08:00Z.
+      // 05:00Z to 06:00Z, still Scheduled; the removed report went out two hours after the end.
       const session = await sessionAt(group.id, '2026-10-22T05:00:00.000Z');
 
-      current = new Date('2026-10-22T07:59:00.000Z');
-      await job().reportAll();
-      expect(await reportsFor(adminId, group)).toHaveLength(0);
+      // The quarter-hour session job runs, at the old report's time and a day later.
+      for (const at of ['2026-10-22T08:00:00.000Z', '2026-10-23T08:00:00.000Z']) {
+        current = new Date(at);
+        await app.get(SessionReminderJob).remindAll();
+      }
 
-      current = new Date('2026-10-22T08:00:00.000Z');
-      await job().reportAll();
-      await job().reportAll();
-
-      const [report] = await reportsFor(adminId, group);
-      expect(report?.title).toBe(`حصة لسه متسجلتش: جروب ${group.name}`);
-      expect(report?.body).toBe('الخميس الساعة 8:00 ص، المدرس ana');
-      expect(report?.data).toEqual({ url: `/sessions/${session.id}`, sessionId: session.id });
-      expect(await reportsFor(adminId, group)).toHaveLength(1);
-      expect(await reportsFor(secondAdminId, group)).toHaveLength(1);
-      expect(await reportsFor(instructorId, group)).toHaveLength(0);
+      expect(await claims(session.id)).toEqual([]);
+      for (const userId of [adminId, secondAdminId, instructorId]) {
+        expect(await reportsFor(userId, group)).toHaveLength(0);
+      }
+      expect(
+        await prisma.unscoped.notification.count({
+          where: { data: { path: ['sessionId'], equals: session.id } },
+        }),
+      ).toBe(0);
+      const reloaded = await prisma.unscoped.session.findUniqueOrThrow({
+        where: { id: session.id },
+      });
+      expect(reloaded.status).toBe('scheduled');
     });
 
-    it('ignores a session that ended more than 24 hours ago', async () => {
-      const group = await newGroup();
-      await sessionAt(group.id, '2026-10-20T05:00:00.000Z');
-
-      current = new Date('2026-10-22T08:00:00.000Z');
-      await job().reportAll();
-
-      expect(await reportsFor(adminId, group)).toHaveLength(0);
-    });
-
-    it('sends the held report too when the session is marked Held afterwards', async () => {
+    it('still gets its held report when it is marked Held late', async () => {
       const group = await newGroup();
       const session = await sessionAt(group.id, '2026-10-22T05:00:00.000Z');
 
-      current = new Date('2026-10-22T08:00:00.000Z');
-      await job().reportAll();
+      current = new Date('2026-10-22T09:00:00.000Z');
       await hold(session.id, { topic: 'Late', attendance: [] }).expect(200);
 
       const titles = (await reportsFor(adminId, group)).map((note) => note.title);
-      expect(titles).toEqual([
-        `حصة لسه متسجلتش: جروب ${group.name}`,
-        `تقرير حصة: جروب ${group.name}`,
-      ]);
-      expect((await claims(session.id)).map((row) => row.kind)).toEqual(['held', 'unmarked']);
-    });
-
-    it('does not report a session that was marked or cancelled in time', async () => {
-      const held = await newGroup();
-      const cancelled = await newGroup();
-      const heldSession = await sessionAt(held.id, '2026-10-22T05:00:00.000Z');
-      const cancelledSession = await sessionAt(cancelled.id, '2026-10-22T05:00:00.000Z');
-      await hold(heldSession.id, { topic: 'On time', attendance: [] }).expect(200);
-      await cancel(cancelledSession.id, 'sick').expect(200);
-
-      current = new Date('2026-10-22T08:00:00.000Z');
-      await job().reportAll();
-
-      expect((await claims(heldSession.id)).map((row) => row.kind)).toEqual(['held']);
-      expect((await claims(cancelledSession.id)).map((row) => row.kind)).toEqual(['cancelled']);
-    });
-
-    it('lets one academy fail without stopping another', async () => {
-      const group = await newGroup();
-      await sessionAt(group.id, '2026-10-22T05:00:00.000Z');
-      const otherGroup = await prisma.unscoped.group.create({
-        data: {
-          academyId: otherAcademyId,
-          name: `Other ${stamp}`,
-          searchText: 'other',
-          level: 'Scratch 1',
-          instructorId: otherAdminId,
-          startDate: new Date('2026-10-01'),
-        },
-      });
-      const otherSession = await prisma.unscoped.session.create({
-        data: {
-          academyId: otherAcademyId,
-          groupId: otherGroup.id,
-          instructorId: otherAdminId,
-          scheduledAt: new Date('2026-10-22T05:00:00.000Z'),
-          durationMin: 60,
-        },
-      });
-
-      const service = app.get(SessionReportService);
-      const tenant = app.get(TenantContext);
-      const original = service.listUnmarked.bind(service);
-      const spy = jest.spyOn(service, 'listUnmarked').mockImplementation(() => {
-        if (tenant.requireAcademyId() === academyId) return Promise.reject(new Error('boom'));
-        return original();
-      });
-      current = new Date('2026-10-22T08:00:00.000Z');
-      try {
-        await job().reportAll();
-      } finally {
-        spy.mockRestore();
-      }
-
-      expect(await reportsFor(adminId, group)).toHaveLength(0);
-      expect(await claims(otherSession.id)).toHaveLength(1);
-      expect(
-        await prisma.unscoped.notification.count({
-          where: { userId: otherAdminId, type: 'session_report' },
-        }),
-      ).toBe(1);
+      expect(titles).toEqual([`تقرير حصة: جروب ${group.name}`]);
+      expect((await claims(session.id)).map((row) => row.kind)).toEqual(['held']);
     });
   });
 

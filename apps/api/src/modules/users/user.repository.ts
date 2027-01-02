@@ -17,7 +17,6 @@ export interface UserWithAccess {
   name: string;
   email: string | null;
   phone: string | null;
-  mustChangePassword: boolean;
   academy: { id: string; name: string; timezone: string };
   roles: { role: { name: string; permissions: { permission: { key: string } }[] } }[];
 }
@@ -67,19 +66,9 @@ export class UserRepository {
     return user?.passwordHash ?? null;
   }
 
-  /**
-   * Stores a new password hash. `mustChangePassword` is true for a temporary password set by an
-   * admin, false once the user chose their own (US-02).
-   */
-  async setPassword(
-    userId: string,
-    passwordHash: string,
-    mustChangePassword: boolean,
-  ): Promise<void> {
-    await this.txHost.tx.user.update({
-      where: { id: userId },
-      data: { passwordHash, mustChangePassword },
-    });
+  /** Stores a new password hash: the user's own change (admin only, ADR-0018). */
+  async setPassword(userId: string, passwordHash: string): Promise<void> {
+    await this.txHost.tx.user.update({ where: { id: userId }, data: { passwordHash } });
   }
 
   /**
@@ -95,7 +84,6 @@ export class UserRepository {
         name: true,
         email: true,
         phone: true,
-        mustChangePassword: true,
         academy: { select: { id: true, name: true, timezone: true } },
         roles: {
           select: {

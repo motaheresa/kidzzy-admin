@@ -19,7 +19,7 @@ describe('fromResponse: Problem Details -> AppError', () => {
     [401, ErrorCode.Unauthenticated, 'unauthenticated'],
     [401, ErrorCode.InvalidCredentials, 'unauthenticated'],
     [403, ErrorCode.Forbidden, 'forbidden'],
-    [403, ErrorCode.PasswordChangeRequired, 'forbidden'],
+    [403, ErrorCode.EvaluationRequired, 'forbidden'],
     [404, ErrorCode.NotFound, 'notFound'],
     [409, ErrorCode.SessionNotScheduled, 'conflict'],
     [422, ErrorCode.StartingPointOutOfRange, 'validation'],

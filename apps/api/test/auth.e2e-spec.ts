@@ -64,7 +64,6 @@ describe('Auth (e2e)', () => {
         name: 'Admin',
         email,
         roles: ['Admin'],
-        mustChangePassword: false,
         pendingEvaluations: 0,
         academy: { id: academyId, timezone: 'Africa/Cairo' },
       });
@@ -174,7 +173,6 @@ describe('Auth (e2e)', () => {
           aid: academyId,
           sid: randomUUID(),
           perms: [],
-          mustChangePassword: false,
           pendingEvaluation: false,
         };
         secret = app.get(ConfigService).getOrThrow<string>('JWT_ACCESS_SECRET');
@@ -265,7 +263,6 @@ describe('Auth (e2e)', () => {
           'academy',
           'email',
           'id',
-          'mustChangePassword',
           'name',
           'pendingEvaluations',
           'permissions',

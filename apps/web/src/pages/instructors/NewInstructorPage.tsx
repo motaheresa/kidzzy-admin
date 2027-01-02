@@ -7,7 +7,7 @@ export function NewInstructorPage() {
     <div className="flex max-w-xl flex-col gap-6">
       <PageHeader
         title="مدرس جديد"
-        description="المدرس هيدخل بالايميل او الموبايل وكلمة السر المؤقتة، وبعدين يغيرها."
+        description="المدرس هيدخل بالايميل او الموبايل وكلمة السر اللي هتحددها."
       />
       <Card>
         <CardContent>

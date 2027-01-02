@@ -28,12 +28,7 @@ import { AuthService, type IssuedTokens } from './auth.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 import type { AuthenticatedRequest } from './jwt-auth.guard';
-import {
-  AllowedDuringEvaluation,
-  AllowedDuringPasswordChange,
-  Public,
-  SignedIn,
-} from './access.decorators';
+import { AllowedDuringEvaluation, Public, RequirePermission, SignedIn } from './access.decorators';
 import { UserThrottlerGuard } from './user-throttler.guard';
 
 /**
@@ -81,8 +76,7 @@ export class AuthController {
 
   /** GET /auth/me (US-03): who is signed in. The web app's session check on every start. */
   @SignedIn()
-  @AllowedDuringPasswordChange() // the app needs it to show the change-password screen
-  @AllowedDuringEvaluation() // and to show the evaluation screen (US-42)
+  @AllowedDuringEvaluation() // the app needs it to show the evaluation screen (US-42)
   @Get('me')
   me(@Req() req: AuthenticatedRequest): Promise<Me> {
     return this.auth.loadMe(req.auth.userId);
@@ -91,9 +85,10 @@ export class AuthController {
   /**
    * POST /auth/change-password (US-02). On success this device gets new cookies (a new session)
    * and every other session of the user ends. 5 attempts a minute per user, then 429.
+   * Only for account.change_password, which only the admin holds: an instructor's password is set
+   * by the admin (ADR-0018), so an instructor gets 403 FORBIDDEN.
    */
-  @SignedIn()
-  @AllowedDuringPasswordChange()
+  @RequirePermission('account.change_password')
   @AllowedDuringEvaluation()
   @UseGuards(UserThrottlerGuard)
   @SkipThrottle({ login: true }) // only the 'password' throttler counts here
@@ -119,8 +114,7 @@ export class AuthController {
    * cookie (which the browser now sends here: its path is /api/v1/auth) and, when valid, from the
    * access token. It always clears both cookies and answers 204, also when nothing was found, so
    * it is idempotent and tells nothing about which tokens exist. Being public also means it works
-   * while a temporary password must still be changed, so it needs no
-   * @AllowedDuringPasswordChange().
+   * while an evaluation must still be written, so it needs no @AllowedDuringEvaluation().
    *
    * Cross-site requests cannot misuse it: the cookies are SameSite=Strict, so the browser does
    * not send them with a request started from another site, and without them the call revokes

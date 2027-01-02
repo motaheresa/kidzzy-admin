@@ -39,7 +39,7 @@ export function getInstructor(id: string, signal?: AbortSignal): Promise<Instruc
   return http.get<InstructorDetail>(path(id), { signal });
 }
 
-/** POST /instructors: a new account with a temporary password. */
+/** POST /instructors: a new account with the password the admin chose (ADR-0018). */
 export function createInstructor(input: InstructorCreate): Promise<Instructor> {
   return http.post<Instructor>('/instructors', input);
 }
@@ -49,9 +49,9 @@ export function updateInstructor(id: string, input: InstructorUpdate): Promise<I
   return http.patch<Instructor>(path(id), input);
 }
 
-/** POST /instructors/{id}/reset-password: a temporary password the instructor must change. */
-export function resetInstructorPassword(id: string, temporaryPassword: string): Promise<void> {
-  return http.post<void>(`${path(id)}/reset-password`, { temporaryPassword });
+/** POST /instructors/{id}/reset-password: the instructor's new password, set by the admin. */
+export function resetInstructorPassword(id: string, password: string): Promise<void> {
+  return http.post<void>(`${path(id)}/reset-password`, { password });
 }
 
 /** POST /instructors/{id}/deactivate or /reactivate. */

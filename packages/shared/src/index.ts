@@ -87,7 +87,6 @@ export const ErrorCode = {
   ValidationFailed: 'VALIDATION_FAILED',
   Unauthenticated: 'UNAUTHENTICATED',
   InvalidCredentials: 'INVALID_CREDENTIALS',
-  PasswordChangeRequired: 'PASSWORD_CHANGE_REQUIRED',
   CurrentPasswordIncorrect: 'CURRENT_PASSWORD_INCORRECT',
   PasswordUnchanged: 'PASSWORD_UNCHANGED',
   Forbidden: 'FORBIDDEN',
@@ -171,7 +170,6 @@ export interface Me {
   phone: string | null;
   roles: string[];
   permissions: string[];
-  mustChangePassword: boolean;
   /**
    * How many evaluations the user must write before using the app (US-42), read from the
    * database on every /auth/me, so the web opens the evaluation screen without waiting for the
@@ -187,9 +185,12 @@ export interface ChangePasswordRequest {
   newPassword: string;
 }
 
-/** POST /instructors/{id}/reset-password body (openapi.yaml: ResetPasswordRequest). */
+/**
+ * POST /instructors/{id}/reset-password body (openapi.yaml: ResetPasswordRequest): the new
+ * password, set by the admin (ADR-0018).
+ */
 export interface ResetPasswordRequest {
-  temporaryPassword: string;
+  password: string;
 }
 
 /** Id and display name of a related record (openapi.yaml: GroupRef). */
@@ -356,7 +357,8 @@ export interface InstructorCreate {
   name: string;
   email?: string;
   phone?: string;
-  temporaryPassword: string;
+  /** The instructor's password, set by the admin (ADR-0018). */
+  password: string;
 }
 
 /** One weekly meeting of a group (openapi.yaml: ScheduleSlot). */

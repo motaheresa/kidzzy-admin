@@ -49,12 +49,12 @@ export function useUpdateInstructor(id: string) {
 }
 
 /**
- * Setting a temporary password (US-02). Nothing to update in the cache: the instructor's data
+ * Setting the instructor's password (US-02, ADR-0018). Nothing to update in the cache: their data
  * does not change. The dialog shows the errors itself.
  */
 export function useResetInstructorPassword(id: string) {
   return useApiMutation<void, string>({
-    mutationFn: (temporaryPassword) => resetInstructorPassword(id, temporaryPassword),
+    mutationFn: (password) => resetInstructorPassword(id, password),
     meta: { errorHandling: 'local' },
   });
 }

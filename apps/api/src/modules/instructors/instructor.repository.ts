@@ -163,9 +163,8 @@ export class InstructorRepository {
           nameSearch: normalizeSearchText(input.name),
           email: input.email === null ? null : normalizeEmail(input.email),
           phone: input.phone === null ? null : normalizePhone(input.phone),
+          // The admin chose the password, and the instructor signs in with it (ADR-0018).
           passwordHash: input.passwordHash,
-          // The admin chose the password; the instructor replaces it at the first login (US-02).
-          mustChangePassword: true,
           roles: { create: { roleId: role.id } },
         },
         select: INSTRUCTOR_SELECT,
@@ -207,15 +206,9 @@ export class InstructorRepository {
     });
   }
 
-  /**
-   * A temporary password set by the admin (US-02): the instructor must replace it at the next
-   * login. Call findById first.
-   */
-  async setTemporaryPassword(id: string, passwordHash: string): Promise<void> {
-    await this.txHost.tx.user.update({
-      where: { id },
-      data: { passwordHash, mustChangePassword: true },
-    });
+  /** The password the admin set (ADR-0018). Call findById first. */
+  async setPassword(id: string, passwordHash: string): Promise<void> {
+    await this.txHost.tx.user.update({ where: { id }, data: { passwordHash } });
   }
 
   /** WHERE conditions of the list, joined with AND. academy_id is filtered here, by hand. */

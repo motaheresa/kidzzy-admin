@@ -46,7 +46,7 @@ import { RequirePermission } from './RequirePermission';
  *   RootLayout (toaster, error boundary)
  *     PublicLayout     /login        signed-in users are sent home
  *     ProtectedLayout  /             signed-out users are sent to /login?returnTo=…
- *       /change-password   any signed-in user; the only screen during a temporary password
+ *       RequirePermission account.change_password /change-password   the admin only (ADR-0018)
  *       /evaluation        any signed-in user; the only screen while an evaluation must be written
  *       RequirePermission sessions.read        /sessions/:id
  *       RequirePermission materials.read       /materials
@@ -102,8 +102,11 @@ export const routes: RouteObject[] = [
             element: <RequirePermission permission="sessions.read" />,
             children: [{ path: '/sessions/:id', element: <SessionPage /> }],
           },
-          // Every signed-in user may change their password: no RequirePermission (US-02).
-          { path: '/change-password', element: <ChangePasswordPage /> },
+          // Only the admin changes their own password; an instructor's is set by the admin (ADR-0018).
+          {
+            element: <RequirePermission permission="account.change_password" />,
+            children: [{ path: '/change-password', element: <ChangePasswordPage /> }],
+          },
           { path: '/evaluation', element: <EvaluationPage /> },
           // Every signed-in user has a notification center: no extra permission (TS-02).
           { path: '/notifications', element: <NotificationsPage /> },

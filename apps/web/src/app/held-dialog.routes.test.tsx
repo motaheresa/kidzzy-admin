@@ -24,7 +24,6 @@ const admin: Me = {
     'attendance.read:any',
     'attendance.record:any',
   ],
-  mustChangePassword: false,
   pendingEvaluations: 0,
   academy: { id: 'a1', name: 'KidzzyCoders', timezone: 'Africa/Cairo' },
 };

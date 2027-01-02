@@ -27,6 +27,8 @@ Login and every refresh write the user's current permission keys into the access
 
 ## Amendment (2026-10-17, SCRUM-16): the mustChangePassword claim
 
+> Superseded by [ADR-0018](0018-admin-managed-passwords.md) (SCRUM-88): the claim, the column and `@AllowedDuringPasswordChange()` are removed, and changing one's own password needs `account.change_password`.
+
 The same mechanism carries one more claim. Login and every refresh write `mustChangePassword` from the user row, and a token without it is invalid (401). While it is true, `PermissionsGuard` answers 403 `PASSWORD_CHANGE_REQUIRED` to every non-public route except the three marked `@AllowedDuringPasswordChange()`: `GET /auth/me`, `POST /auth/logout` and `POST /auth/change-password`. Still no database query per request. An admin's password reset revokes every session of the instructor, so no device keeps a token without the flag beyond its 15 minutes; a change of password revokes them too and gives the current device a new session. `test/route-declarations.e2e-spec.ts` pins the list of allowed routes. This extends the decision above without changing it, so it is a note here rather than a new ADR.
 
 ## Note (2026-11-04, SCRUM-54): logout is public

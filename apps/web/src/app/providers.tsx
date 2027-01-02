@@ -15,9 +15,9 @@ import { createQueryClient, type QueryClient } from '@/lib/query';
  * the session becomes null. Nothing navigates here: the protected layout sees null and sends
  * the user to /login with returnTo, and the public layout simply shows the login form.
  *
- * When any query or mutation answers 403 PASSWORD_CHANGE_REQUIRED (an admin reset the password
- * while this screen was open), the session is read again: it then says mustChangePassword, and
- * the protected layout sends the user to the change-password screen (US-02).
+ * When any query or mutation answers 403 EVALUATION_REQUIRED (an evaluation was asked for while
+ * this screen was open), the session is read again: it then counts the pending evaluations, and
+ * the protected layout sends the user to the evaluation screen (US-42).
  */
 export function AppProviders({
   children,
@@ -33,11 +33,7 @@ export function AppProviders({
   useEffect(() => {
     const onError = (error: unknown) => {
       // A gate the token says is closed: refetch the user, whose fields open the right screen.
-      if (
-        isAppError(error) &&
-        (error.code === ErrorCode.PasswordChangeRequired ||
-          error.code === ErrorCode.EvaluationRequired)
-      ) {
+      if (isAppError(error) && error.code === ErrorCode.EvaluationRequired) {
         void queryClient.invalidateQueries({ queryKey: authKeys.me() });
       }
     };

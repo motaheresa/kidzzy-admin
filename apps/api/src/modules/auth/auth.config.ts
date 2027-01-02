@@ -42,12 +42,6 @@ export interface AccessTokenPayload {
    */
   perms: string[];
   /**
-   * The user must replace a temporary password (US-02). While it is true, PermissionsGuard only
-   * lets the routes marked @AllowedDuringPasswordChange() through. Written from the user row at
-   * login and at every refresh, like perms.
-   */
-  mustChangePassword: boolean;
-  /**
    * The user has an evaluation to write first (US-42): true when a pending request blocks them
    * (from the admin always, from a Due cycle while evaluations_required is on). While it is true,
    * PermissionsGuard only lets the routes marked @AllowedDuringEvaluation() through. Written from
@@ -56,20 +50,20 @@ export interface AccessTokenPayload {
   pendingEvaluation: boolean;
 }
 
-/** True when a verified JWT payload has the shape the app issues (anything else is invalid). */
+/**
+ * True when a verified JWT payload has the shape the app issues (anything else is invalid). A
+ * token issued before SCRUM-88 also carries mustChangePassword: the claim is no longer read, so
+ * such a token stays valid until it expires, whatever its value.
+ */
 export function isAccessTokenPayload(value: unknown): value is AccessTokenPayload {
   if (typeof value !== 'object' || value === null) return false;
-  const { sub, aid, sid, perms, mustChangePassword, pendingEvaluation } = value as Record<
-    string,
-    unknown
-  >;
+  const { sub, aid, sid, perms, pendingEvaluation } = value as Record<string, unknown>;
   return (
     typeof sub === 'string' &&
     typeof aid === 'string' &&
     typeof sid === 'string' &&
     Array.isArray(perms) &&
     perms.every((key) => typeof key === 'string') &&
-    typeof mustChangePassword === 'boolean' &&
     typeof pendingEvaluation === 'boolean'
   );
 }

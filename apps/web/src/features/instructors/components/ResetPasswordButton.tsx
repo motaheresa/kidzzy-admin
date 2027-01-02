@@ -14,15 +14,15 @@ import {
   FormField,
 } from '@/components/ui';
 import { useResetInstructorPassword } from '../hooks/useInstructorMutations';
-import { generateTemporaryPassword } from '../temporary-password';
+import { generatePassword } from '../password';
 import type { Instructor } from '../types';
 
 /**
- * The admin sets a temporary password (US-02), in a dialog with two steps:
+ * The admin sets the instructor's new password (US-02, ADR-0018), in a dialog with two steps:
  * 1. type or generate the password, and confirm;
  * 2. the password is shown ONCE, with a copy button, to pass on to the instructor. It is kept
  *    only in this dialog's state and forgotten when the dialog closes.
- * The instructor must change it at the next login, and every session of theirs ends.
+ * The instructor signs in with it, and every session of theirs ends.
  */
 export function ResetPasswordButton({ instructor }: { instructor: Instructor }) {
   const [open, setOpen] = useState(false);
@@ -62,14 +62,14 @@ export function ResetPasswordButton({ instructor }: { instructor: Instructor }) 
       <AlertDialogTrigger asChild>
         <Button variant="outline">
           <KeyRoundIcon aria-hidden="true" />
-          كلمة سر مؤقتة
+          كلمة سر جديدة
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         {done ? (
           <>
             <AlertDialogHeader>
-              <AlertDialogTitle>كلمة السر المؤقتة لـ {instructor.name}</AlertDialogTitle>
+              <AlertDialogTitle>كلمة السر الجديدة لـ {instructor.name}</AlertDialogTitle>
               <AlertDialogDescription>
                 ابعتها للمدرس دلوقتي. مش هتقدر تشوفها تاني بعد ما تقفل الرسالة دي.
               </AlertDialogDescription>
@@ -93,15 +93,15 @@ export function ResetPasswordButton({ instructor }: { instructor: Instructor }) 
         ) : (
           <form onSubmit={submit} className="grid gap-4" noValidate>
             <AlertDialogHeader>
-              <AlertDialogTitle>كلمة سر مؤقتة لـ {instructor.name}</AlertDialogTitle>
+              <AlertDialogTitle>كلمة سر جديدة لـ {instructor.name}</AlertDialogTitle>
               <AlertDialogDescription>
-                المدرس هيخرج من كل الاجهزة، ولازم يغيرها اول ما يدخل.
+                المدرس هيخرج من كل الاجهزة، ويدخل بكلمة السر دي.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <div className="grid gap-2">
               <FormField
-                label="كلمة السر المؤقتة"
-                name="temporaryPassword"
+                label="كلمة السر"
+                name="password"
                 type="text"
                 dir="ltr"
                 autoComplete="off"
@@ -110,12 +110,12 @@ export function ResetPasswordButton({ instructor }: { instructor: Instructor }) 
                 hint="8 حروف على الاقل"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                error={reset.error?.fieldErrors.temporaryPassword}
+                error={reset.error?.fieldErrors.password}
               />
               <Button
                 variant="outline"
                 className="justify-self-start"
-                onClick={() => setPassword(generateTemporaryPassword())}
+                onClick={() => setPassword(generatePassword())}
               >
                 اعمل كلمة سر
               </Button>

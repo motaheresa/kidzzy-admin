@@ -7,9 +7,9 @@ import { authKeys } from '../api/auth.keys';
 import type { ChangePasswordRequest } from '../types';
 
 /**
- * Changing the signed-in user's password (US-02). On success the session is read again (the
- * new cookies say mustChangePassword false), then the user goes to the page they asked for
- * (`returnTo`, checked by safeReturnTo) or home. The form shows the errors itself.
+ * Changing the signed-in user's password (US-02, admin only: ADR-0018). On success the session is
+ * read again (the API gave this device new cookies), then the user goes to the page they asked
+ * for (`returnTo`, checked by safeReturnTo) or home. The form shows the errors itself.
  */
 export function useChangePassword() {
   const queryClient = useQueryClient();

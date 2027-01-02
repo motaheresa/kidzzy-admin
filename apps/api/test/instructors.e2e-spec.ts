@@ -39,7 +39,7 @@ describe('Instructors (e2e)', () => {
     return request(server())
       .post(api('/instructors'))
       .set(as(adminToken))
-      .send({ temporaryPassword: 'temp-pass-1', ...body });
+      .send({ password: 'set-by-admin-1', ...body });
   }
 
   async function list(query: Record<string, string | number | boolean> = {}) {
@@ -107,17 +107,19 @@ describe('Instructors (e2e)', () => {
         include: { roles: { include: { role: true } } },
       });
       expect(user.academyId).toBe(academyId);
-      expect(user.mustChangePassword).toBe(true);
       expect(user.passwordHash).toMatch(/^\$argon2id\$/);
       expect(user.roles.map(({ role }) => role.name)).toEqual([SystemRole.Instructor]);
       expect(user.roles[0].role.academyId).toBe(academyId);
 
-      // The temporary password works, and the session says it must be changed.
+      // The password the admin set works, and the instructor reaches data at once (ADR-0018).
       const login = await request(server())
         .post(api('/auth/login'))
-        .send({ login: `mona-${stamp}@test.local`, password: 'temp-pass-1' })
+        .send({ login: `mona-${stamp}@test.local`, password: 'set-by-admin-1' })
         .expect(200);
-      expect(login.body).toMatchObject({ mustChangePassword: true, roles: ['Instructor'] });
+      expect(login.body).toMatchObject({ roles: ['Instructor'] });
+      expect(login.body).not.toHaveProperty('mustChangePassword');
+      const token = readCookies(login.headers['set-cookie']).access_token.value;
+      await request(server()).get(api('/groups')).set(as(token)).expect(200);
     });
 
     it('accepts a phone only', async () => {
@@ -135,7 +137,11 @@ describe('Instructors (e2e)', () => {
     it.each([
       ['a bad email', { email: 'not-an-email' }],
       ['a bad phone', { phone: '12ab' }],
-      ['a short password', { email: 'short@test.local', temporaryPassword: 'short' }],
+      ['a short password', { email: 'short@test.local', password: 'short' }],
+      [
+        'the old temporaryPassword field',
+        { email: 'old@test.local', temporaryPassword: 'set-by-admin-1' },
+      ],
       ['an unknown field', { email: 'x@test.local', isActive: false }],
     ])('refuses %s (400)', async (_label, body) => {
       await createInstructor({ name: 'Bad', ...body }).expect(400);
@@ -295,9 +301,8 @@ describe('Instructors (e2e)', () => {
   describe('deactivate and reactivate', () => {
     it('signs the instructor out and stops the login, keeps the row, and reactivates', async () => {
       const email = mail('leaving');
-      const created = (
-        await createInstructor({ name: 'Leaving', email, temporaryPassword: password })
-      ).body as Instructor;
+      const created = (await createInstructor({ name: 'Leaving', email, password }))
+        .body as Instructor;
       const session = await signIn(email);
       expect(session.status).toBe(200);
 

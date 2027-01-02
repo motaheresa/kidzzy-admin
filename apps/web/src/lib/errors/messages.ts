@@ -13,8 +13,6 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   UNAUTHENTICATED: 'انتهت الجلسة، سجل الدخول تاني',
   // One message for wrong password, unknown account and deactivated account (US-01).
   INVALID_CREDENTIALS: 'بيانات الدخول غير صحيحة',
-  // The app also sends the user to the change-password screen (AppProviders, US-02).
-  PASSWORD_CHANGE_REQUIRED: 'لازم تغير كلمة السر الأول',
   CURRENT_PASSWORD_INCORRECT: 'كلمة السر الحالية مش صحيحة',
   PASSWORD_UNCHANGED: 'اختار كلمة سر جديدة غير الحالية',
   FORBIDDEN: 'مش مسموح لك تعمل ده',
@@ -91,7 +89,6 @@ export const FIELD_MESSAGES: Record<string, string> = {
   email: 'اكتب ايميل صحيح',
   phone: 'اكتب رقم موبايل صحيح',
   name: 'اكتب الاسم',
-  temporaryPassword: 'كلمة السر المؤقتة لازم تكون 8 حروف على الاقل',
   code: 'الكود حروف وارقام بس (ومسموح . _ / -)، 20 على الاكتر',
   age: 'السن من 3 لـ 25 سنة',
   parentName: 'اكتب اسم ولي الامر',

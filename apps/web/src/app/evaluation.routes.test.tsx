@@ -15,7 +15,6 @@ const instructor: Me = {
   phone: null,
   roles: ['Instructor'],
   permissions: ['students.read:own', 'groups.read:own', 'evaluations.write:own'],
-  mustChangePassword: false,
   pendingEvaluations: 0,
   academy: { id: 'a1', name: 'KidzzyCoders', timezone: 'Africa/Cairo' },
 };
@@ -137,13 +136,6 @@ describe('the evaluation gate', () => {
     const router = renderAt('/students');
     await waitFor(() => expect(router.state.location.pathname).toBe('/evaluation'));
     expect(screen.queryByText('لازم تكتب التقييم المطلوب الأول')).not.toBeInTheDocument();
-  });
-
-  it('lets the password gate come first', async () => {
-    me = { ...instructor, mustChangePassword: true, pendingEvaluations: 1 };
-    api();
-    const router = renderAt('/students');
-    await waitFor(() => expect(router.state.location.pathname).toBe('/change-password'));
   });
 });
 

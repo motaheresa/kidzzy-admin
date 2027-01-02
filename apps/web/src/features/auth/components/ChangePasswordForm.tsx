@@ -1,17 +1,15 @@
 import { useState, type FormEvent } from 'react';
 import { Alert, Button, FormField } from '@/components/ui';
 import { useChangePassword } from '../hooks/useChangePassword';
-import { useSession } from '../hooks/useSession';
 
 const MISMATCH = 'التأكيد مش زي كلمة السر الجديدة';
 
 /**
- * Change your own password (US-02). After an admin's reset it is the only screen the user can
- * open. The API answers a wrong current password (CURRENT_PASSWORD_INCORRECT) and an unchanged
+ * Change your own password (US-02), for account.change_password: only the admin, since an
+ * instructor's password is set by the admin (ADR-0018). The API answers a wrong current password (CURRENT_PASSWORD_INCORRECT) and an unchanged
  * one (PASSWORD_UNCHANGED) under their fields; the confirmation is checked here.
  */
 export function ChangePasswordForm() {
-  const { data: me } = useSession();
   const change = useChangePassword();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -28,11 +26,6 @@ export function ChangePasswordForm() {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-      {me?.mustChangePassword && (
-        <Alert variant="info">
-          كلمة السر اللي دخلت بيها مؤقتة. اختار كلمة سر خاصة بيك عشان تكمل.
-        </Alert>
-      )}
       <FormField
         label="كلمة السر الحالية"
         name="currentPassword"

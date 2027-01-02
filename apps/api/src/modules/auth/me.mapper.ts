@@ -21,7 +21,6 @@ export function toMe(user: UserWithAccess, pendingEvaluations: number): Me {
     phone: user.phone,
     roles,
     permissions,
-    mustChangePassword: user.mustChangePassword,
     pendingEvaluations,
     academy: { id: user.academy.id, name: user.academy.name, timezone: user.academy.timezone },
   };

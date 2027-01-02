@@ -3,7 +3,7 @@
 // A key is resource.action:scope.
 // - any: every record in the academy.
 // - own: only records of groups the user teaches (for sessions also the sessions the user taught,
-//   see ADR-0006), or the user's own payments. The guard
+//   see ADR-0006), or the user's own payments, or the user's own account. The guard
 //   checks the key; the service then checks ownership and answers 403 FORBIDDEN otherwise.
 
 export const PERMISSIONS = {
@@ -41,6 +41,7 @@ export const PERMISSIONS = {
   'evaluations.write:own': 'Write the evaluations asked of you',
   'evaluations.read:any': 'View student evaluations',
   'evaluations.manage:any': 'Request and cancel evaluations, and set the rule',
+  'account.change_password:own': 'Change your own password',
 } as const;
 
 export type PermissionKey = keyof typeof PERMISSIONS;
@@ -66,8 +67,9 @@ export const SystemRole = {
 export type SystemRole = (typeof SystemRole)[keyof typeof SystemRole];
 
 export const SYSTEM_ROLE_PERMISSIONS: Record<SystemRole, readonly PermissionKey[]> = {
-  // The admin holds every permission with scope any.
-  Admin: PERMISSION_KEYS.filter((key) => key.endsWith(':any')),
+  // The admin holds every permission with scope any, and changes their own password. Only the
+  // admin does: an instructor's password is set by the admin (ADR-0018).
+  Admin: [...PERMISSION_KEYS.filter((key) => key.endsWith(':any')), 'account.change_password:own'],
   Instructor: [
     'students.read:own',
     'groups.read:own',

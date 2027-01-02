@@ -16,8 +16,6 @@ export interface AuthenticatedRequest extends Request {
     academyId: string;
     sessionId: string;
     permissions: string[];
-    /** A temporary password must be replaced first (US-02); see PermissionsGuard. */
-    mustChangePassword: boolean;
     /** An evaluation must be written first (US-42); see PermissionsGuard. */
     pendingEvaluation: boolean;
   };
@@ -65,7 +63,6 @@ export class JwtAuthGuard implements CanActivate {
       academyId: payload.aid,
       sessionId: payload.sid,
       permissions: payload.perms,
-      mustChangePassword: payload.mustChangePassword,
       pendingEvaluation: payload.pendingEvaluation,
     };
     return true;

@@ -15,7 +15,6 @@ const admin: Me = {
   phone: null,
   roles: ['Admin'],
   permissions: ['instructors.read:any', 'instructors.manage:any'],
-  mustChangePassword: false,
   pendingEvaluations: 0,
   academy: { id: 'a1', name: 'KidzzyCoders', timezone: 'Africa/Cairo' },
 };
@@ -151,7 +150,7 @@ describe('create instructor', () => {
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText('الاسم'), 'Mona Adel');
     await user.click(screen.getByRole('button', { name: 'اعمل كلمة سر' }));
-    expect((screen.getByLabelText('كلمة سر مؤقتة') as HTMLInputElement).value).toHaveLength(10);
+    expect((screen.getByLabelText('كلمة السر') as HTMLInputElement).value).toHaveLength(10);
     await user.click(screen.getByRole('button', { name: 'اضافة المدرس' }));
 
     expect(screen.getByLabelText('الايميل')).toHaveAttribute('aria-invalid', 'true');
@@ -173,7 +172,7 @@ describe('create instructor', () => {
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText('الاسم'), '  Mona Adel ');
     await user.type(screen.getByLabelText('الايميل'), 'mona@test.local');
-    await user.type(screen.getByLabelText('كلمة سر مؤقتة'), 'temp-pass-1');
+    await user.type(screen.getByLabelText('كلمة السر'), 'set-by-admin-1');
     await user.click(screen.getByRole('button', { name: 'اضافة المدرس' }));
 
     expect(await screen.findAllByText('الايميل ده مستخدم لحساب تاني')).not.toHaveLength(0);
@@ -182,7 +181,7 @@ describe('create instructor', () => {
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
       name: 'Mona Adel',
       email: 'mona@test.local',
-      temporaryPassword: 'temp-pass-1',
+      password: 'set-by-admin-1',
     });
 
     await user.click(screen.getByRole('button', { name: 'اضافة المدرس' }));

@@ -319,29 +319,16 @@ describe('Required evaluations (e2e)', () => {
       expect(mine).toHaveLength(1);
       expect(mine[0]).toMatchObject({ source: 'cycle_due', cycleNumber: 1 });
       expect(mine[0]?.student.name).toBe('Aya');
-      // change-password is allowed: a wrong current password is its own error, not the gate.
+      // change-password passes the gate, then its permission refuses an instructor (ADR-0018).
       const change = await request(server())
         .post(api('/auth/change-password'))
         .set(as(gated))
         .send({ currentPassword: 'wrong-password-1', newPassword: 'another-horse-2' });
-      expect((change.body as { code?: string }).code).not.toBe('EVALUATION_REQUIRED');
+      expect((change.body as { code?: string }).code).toBe('FORBIDDEN');
 
       // A fresh login carries the flag too.
       const login = await signIn(mail('ana', s.label));
       await request(server()).get(api('/students')).set(as(login)).expect(403);
-    });
-
-    it('lets the password gate win over it', async () => {
-      const { s } = await withCycleDueRequest('both-gates');
-      await prisma.unscoped.user.update({
-        where: { id: s.anaId },
-        data: { mustChangePassword: true },
-      });
-      const login = await signIn(mail('ana', s.label));
-      for (const path of ['/groups', '/me/evaluation-requests']) {
-        const res = await request(server()).get(api(path)).set(as(login)).expect(403);
-        expect((res.body as { code: string }).code).toBe('PASSWORD_CHANGE_REQUIRED');
-      }
     });
 
     it('stops blocking with cycle_due requests when the rule is turned off', async () => {

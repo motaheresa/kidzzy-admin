@@ -14,7 +14,6 @@ const meWith = (permissions: string[]): Me => ({
   phone: null,
   roles: ['Instructor'],
   permissions,
-  mustChangePassword: false,
   pendingEvaluations: 0,
   academy: { id: 'a1', name: 'KidzzyCoders', timezone: 'Africa/Cairo' },
 });

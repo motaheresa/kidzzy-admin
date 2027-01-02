@@ -139,7 +139,7 @@ export class AuthService {
   ): Promise<IssuedTokens | null> {
     // Atomic claim: if two requests race with the same token, only one wins.
     if (!(await this.refreshTokens.claim(token.id, now))) return null;
-    // The CURRENT permission keys and mustChangePassword go into the new access token: a role
+    // The CURRENT permission keys and pendingEvaluation go into the new access token: a role
     // changed since the last token applies from now on (ADR-0013). loadMe also refuses a user
     // deactivated meanwhile.
     const me = await this.loadMe(token.userId);
@@ -157,7 +157,7 @@ export class AuthService {
    * - A wrong current password: 422 CURRENT_PASSWORD_INCORRECT (not 401: the caller IS signed
    *   in, and a 401 would make the web client refresh and retry).
    * - The same password again: 422 PASSWORD_UNCHANGED.
-   * Then, in one transaction: the new hash with mustChangePassword false, every session of the
+   * Then, in one transaction: the new hash, every session of the
    * user revoked (other devices are signed out at their next refresh), and a new session for
    * this device, whose cookies the controller sets.
    */
@@ -190,7 +190,7 @@ export class AuthService {
 
   @Transactional()
   private async replacePassword(userId: string, passwordHash: string): Promise<IssuedTokens> {
-    await this.users.setPassword(userId, passwordHash, false);
+    await this.users.setPassword(userId, passwordHash);
     await this.refreshTokens.revokeAllForUser(userId);
     const me = await this.loadMe(userId);
     return this.issueTokens(userId, this.tenant.requireAcademyId(), randomUUID(), me, undefined);
@@ -254,7 +254,7 @@ export class AuthService {
     userId: string,
     academyId: string,
     sessionId: string,
-    access: Pick<Me, 'permissions' | 'mustChangePassword' | 'pendingEvaluations'>,
+    access: Pick<Me, 'permissions' | 'pendingEvaluations'>,
     sessionExpiresAt: Date | undefined,
   ): Promise<IssuedTokens> {
     const payload: AccessTokenPayload = {
@@ -262,7 +262,6 @@ export class AuthService {
       aid: academyId,
       sid: sessionId,
       perms: access.permissions,
-      mustChangePassword: access.mustChangePassword,
       pendingEvaluation: access.pendingEvaluations > 0,
     };
     const accessToken = await this.jwt.signAsync(payload);

@@ -68,7 +68,7 @@ export class InstructorsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ResetPasswordDto,
   ): Promise<void> {
-    return this.instructors.resetPassword(id, dto.temporaryPassword);
+    return this.instructors.resetPassword(id, dto.password);
   }
 
   @RequirePermission('instructors.manage')

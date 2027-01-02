@@ -1,38 +1,21 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { Transactional } from '@nestjs-cls/transactional';
 import { NotificationType } from '@kidzzy/shared';
 import { AcademyRepository } from '../academies/academy.repository';
 import { AttendanceRepository } from '../attendance/attendance.repository';
 import { NotificationsService } from '../notifications/notifications.service';
-import { Clock } from '../sessions/clock';
 import { SessionHeldHooks, type SessionHeldHook } from '../sessions/session-held-hooks';
 import type { SessionRow } from '../sessions/session.repository';
 import { actualDurationMin } from '../sessions/session.mapper';
 import { UserRepository } from '../users/user.repository';
 import { SESSION_REPORT_PERMISSION } from './session-report.constants';
-import {
-  cancelledReport,
-  heldReport,
-  unmarkedReport,
-  type SessionReportText,
-} from './session-report.format';
-import {
-  SessionReportRepository,
-  type SessionReportKind,
-  type UnmarkedSession,
-} from './session-report.repository';
-
-/** The sessions the tick found for one academy, with what the reports need. */
-export interface UnmarkedBatch {
-  sessions: UnmarkedSession[];
-  zone: string;
-  now: Date;
-}
+import { cancelledReport, heldReport, type SessionReportText } from './session-report.format';
+import { SessionReportRepository, type SessionReportKind } from './session-report.repository';
 
 /**
- * The session reports to the admins (US-29, FR-26): held and cancelled run inside the write's own
- * transaction, through SessionHeldHooks; "not marked yet" is found by the tick. Each report is
- * claimed in the same transaction as its notifications, once per session and kind.
+ * The session reports to the admins (US-29, FR-26): held and cancelled, run inside the write's own
+ * transaction, through SessionHeldHooks. Each report is claimed in the same transaction as its
+ * notifications, once per session and kind. A session nobody marks sends nothing: the "not
+ * marked yet" report was removed in SCRUM-88.
  *
  * A bug in the text does not stop the Held or the Cancel: the text is built first, inside a
  * try/catch, before anything is claimed. That catch does not protect against a database error. If
@@ -50,7 +33,6 @@ export class SessionReportService implements SessionHeldHook, OnModuleInit {
     private readonly users: UserRepository,
     private readonly notifications: NotificationsService,
     private readonly academies: AcademyRepository,
-    private readonly clock: Clock,
   ) {}
 
   onModuleInit(): void {
@@ -91,30 +73,6 @@ export class SessionReportService implements SessionHeldHook, OnModuleInit {
       }),
     );
     if (text) await this.deliver(session.id, 'cancelled', text, admins, at);
-  }
-
-  /** This academy's sessions that ended 2 hours ago and are still Scheduled. The job reports each. */
-  async listUnmarked(): Promise<UnmarkedBatch> {
-    const now = this.clock.now();
-    const zone = await this.academies.findTimezone();
-    return { sessions: await this.reports.findUnmarked(now), zone, now };
-  }
-
-  /** One session per transaction, so a failing one does not hold back the others. */
-  @Transactional()
-  async reportUnmarked(session: UnmarkedSession, zone: string, now: Date): Promise<boolean> {
-    const admins = await this.recipients();
-    if (admins.length === 0) return false;
-    const text = this.build(session.id, () =>
-      unmarkedReport({
-        groupName: session.groupName,
-        scheduledAt: session.scheduledAt,
-        zone,
-        instructorName: session.instructorName,
-      }),
-    );
-    if (!text) return false;
-    return this.deliver(session.id, 'unmarked', text, admins, now);
   }
 
   private recipients(): Promise<{ id: string }[]> {

@@ -7,7 +7,6 @@ import { AppModule } from '../src/app.module';
 import {
   accessDeclarationsOf,
   isAllowedDuringEvaluation,
-  isAllowedDuringPasswordChange,
 } from '../src/modules/auth/access.decorators';
 
 // Fail closed (CLAUDE.md, Authorization): every route of the REAL app must declare exactly one of
@@ -45,7 +44,6 @@ describe('Route access declarations (e2e)', () => {
           {
             route: `${RequestMethod[method]} /${segments.join('/')}`,
             declarations: accessDeclarationsOf(handler, controller),
-            allowedDuringPasswordChange: isAllowedDuringPasswordChange(handler),
             allowedDuringEvaluation: isAllowedDuringEvaluation(handler),
           },
         ];
@@ -67,15 +65,11 @@ describe('Route access declarations (e2e)', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('only these routes work while a temporary password must be changed (US-02)', () => {
-    // Adding @AllowedDuringPasswordChange() to any other route fails here, by name: a user with
-    // a temporary password must not reach data before choosing their own password.
-    const allowed = routes()
-      .filter((r) => r.allowedDuringPasswordChange)
-      .map((r) => r.route)
-      .sort();
-    // POST /auth/logout is @Public() (SCRUM-54), so it never waits on a password change.
-    expect(allowed).toEqual(['GET /auth/me', 'POST /auth/change-password']);
+  it("changing one's own password needs account.change_password, not just a login (ADR-0018)", () => {
+    const changePassword = routes().find((r) => r.route === 'POST /auth/change-password');
+    expect(changePassword?.declarations).toEqual([
+      { kind: 'permission', action: 'account.change_password' },
+    ]);
   });
 
   it('only these routes work while an evaluation must be written (US-42)', () => {

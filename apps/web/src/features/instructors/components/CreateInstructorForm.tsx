@@ -10,10 +10,10 @@ export function CreateInstructorForm() {
       submitLabel="اضافة المدرس"
       pending={create.isPending}
       error={create.error}
-      onSubmit={({ name, email, phone, temporaryPassword }) =>
+      onSubmit={({ name, email, phone, password }) =>
         create.mutate({
           name,
-          temporaryPassword,
+          password,
           ...(email ? { email } : {}),
           ...(phone ? { phone } : {}),
         })
