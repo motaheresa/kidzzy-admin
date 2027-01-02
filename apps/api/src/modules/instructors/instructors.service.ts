@@ -44,7 +44,7 @@ export class InstructorsService {
    * transaction should never stay open while it runs.
    */
   async create(dto: CreateInstructorDto): Promise<Instructor> {
-    const passwordHash = await this.passwords.hash(dto.temporaryPassword);
+    const passwordHash = await this.passwords.hash(dto.password);
     return toInstructor(await this.insert(dto, passwordHash));
   }
 
@@ -88,20 +88,20 @@ export class InstructorsService {
   }
 
   /**
-   * POST /instructors/{id}/reset-password (US-02). AC: the admin sets a temporary password, and
-   * the instructor must change it at the next login. Every session ends, so no device keeps
-   * working with the old password beyond its access token (15 minutes, ADR-0013).
+   * POST /instructors/{id}/reset-password (US-02, ADR-0018): the admin sets the instructor's new
+   * password, and the instructor signs in with it. Every session ends, so no device keeps working
+   * with the old password beyond its access token (15 minutes, ADR-0013).
    * The hash is computed before the transaction (argon2 is slow on purpose).
    */
-  async resetPassword(id: string, temporaryPassword: string): Promise<void> {
+  async resetPassword(id: string, password: string): Promise<void> {
     await this.findOrThrow(id);
-    const passwordHash = await this.passwords.hash(temporaryPassword);
+    const passwordHash = await this.passwords.hash(password);
     await this.replacePassword(id, passwordHash);
   }
 
   @Transactional()
   private async replacePassword(id: string, passwordHash: string): Promise<void> {
-    await this.instructors.setTemporaryPassword(id, passwordHash);
+    await this.instructors.setPassword(id, passwordHash);
     await this.auth.revokeAllSessions(id);
   }
 

@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { AppProviders } from './providers';
 import { routes } from './router';
 
-// US-02 (SCRUM-16) through the real routes, with the API mocked at fetch.
+// Changing one's own password (US-02) and the admin's reset, through the real routes with the
+// API mocked at fetch. Only the admin changes their own password (ADR-0018, SCRUM-88).
 
 const base: Me = {
   id: 'u1',
@@ -14,10 +15,20 @@ const base: Me = {
   email: 'mona@test.local',
   phone: null,
   roles: ['Admin'],
-  permissions: ['students.read:any', 'instructors.read:any', 'instructors.manage:any'],
-  mustChangePassword: false,
+  permissions: [
+    'account.change_password:own',
+    'instructors.manage:any',
+    'instructors.read:any',
+    'students.read:any',
+  ],
   pendingEvaluations: 0,
   academy: { id: 'a1', name: 'KidzzyCoders', timezone: 'Africa/Cairo' },
+};
+const instructorUser: Me = {
+  ...base,
+  id: 'u2',
+  roles: ['Instructor'],
+  permissions: ['groups.read:own', 'students.read:own'],
 };
 
 const json = (status: number, body: unknown) =>
@@ -61,63 +72,40 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe('a temporary password', () => {
-  it('sends the user to /change-password with returnTo, with no navigation', async () => {
-    me = { ...base, mustChangePassword: true };
+describe('who can change their own password', () => {
+  it('shows the admin the header link and the screen', async () => {
     api();
-    const router = renderAt('/students?isActive=true');
-
-    expect(await screen.findByRole('heading', { name: 'تغيير كلمة السر' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/change-password');
-    expect(new URLSearchParams(router.state.location.search).get('returnTo')).toBe(
-      '/students?isActive=true',
+    renderAt('/');
+    expect(await screen.findByRole('link', { name: 'تغيير كلمة السر' })).toHaveAttribute(
+      'href',
+      '/change-password',
     );
-    expect(screen.queryByRole('navigation', { name: 'الأقسام' })).not.toBeInTheDocument();
-    expect(screen.getByText(/كلمة السر اللي دخلت بيها مؤقتة/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'تسجيل الخروج' })).toBeInTheDocument();
-    // The students screen never asked for its data.
-    expect(calls.some((c) => c.path === '/students')).toBe(false);
+    renderAt('/change-password');
+    expect(await screen.findByLabelText('كلمة السر الحالية')).toBeInTheDocument();
   });
 
-  it('after the change, goes back to the page the user asked for', async () => {
-    me = { ...base, mustChangePassword: true };
-    api({
-      'POST /auth/change-password': () => {
-        me = { ...base, mustChangePassword: false };
-        return noContent();
-      },
-      'GET /students': () => json(200, emptyPage<Student>()),
-    });
+  it('hides the link from an instructor, and the screen answers forbidden', async () => {
+    me = instructorUser;
+    api();
+    renderAt('/');
+    expect(await screen.findByRole('navigation', { name: 'الأقسام' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'تغيير كلمة السر' })).not.toBeInTheDocument();
+  });
+
+  it('shows the forbidden page to an instructor who opens /change-password', async () => {
+    me = instructorUser;
+    api();
+    renderAt('/change-password');
+    expect(await screen.findByText(/مش مسموح/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('كلمة السر الحالية')).not.toBeInTheDocument();
+  });
+
+  it('never sends a signed-in user to the change-password screen by itself', async () => {
+    me = instructorUser;
+    api({ 'GET /students': () => json(200, emptyPage<Student>()) });
     const router = renderAt('/students');
-    const user = userEvent.setup();
-
-    await user.type(await screen.findByLabelText('كلمة السر الحالية'), 'temp-pass-1');
-    await user.type(screen.getByLabelText('كلمة السر الجديدة'), 'my-own-pass-1');
-    await user.type(screen.getByLabelText('اكتب كلمة السر الجديدة تاني'), 'my-own-pass-1');
-    await user.click(screen.getByRole('button', { name: 'تغيير كلمة السر' }));
-
-    await waitFor(() => expect(router.state.location.pathname).toBe('/students'));
     expect(await screen.findByRole('heading', { name: 'الطلاب' })).toBeInTheDocument();
-    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
-      currentPassword: 'temp-pass-1',
-      newPassword: 'my-own-pass-1',
-    });
-  });
-
-  it('a 403 PASSWORD_CHANGE_REQUIRED on an open screen re-reads the session and redirects', async () => {
-    let resetMeanwhile = false;
-    api({
-      'GET /instructors': () => {
-        // An admin reset the password while this screen was open.
-        resetMeanwhile = true;
-        me = { ...base, mustChangePassword: true };
-        return problem(403, 'PASSWORD_CHANGE_REQUIRED');
-      },
-    });
-    const router = renderAt('/instructors');
-
-    await waitFor(() => expect(router.state.location.pathname).toBe('/change-password'));
-    expect(resetMeanwhile).toBe(true);
+    expect(router.state.location.pathname).toBe('/students');
   });
 });
 
@@ -155,14 +143,24 @@ describe('the change-password form', () => {
     );
   });
 
-  it('is linked from the header for every signed-in user', async () => {
-    me = { ...base, permissions: [] };
-    api();
-    renderAt('/');
-    expect(await screen.findByRole('link', { name: 'تغيير كلمة السر' })).toHaveAttribute(
-      'href',
-      '/change-password',
-    );
+  it('changes the password, then goes back to the page in returnTo', async () => {
+    api({
+      'POST /auth/change-password': () => noContent(),
+      'GET /students': () => json(200, emptyPage<Student>()),
+    });
+    const router = renderAt('/change-password?returnTo=%2Fstudents');
+    const user = userEvent.setup();
+
+    await user.type(await screen.findByLabelText('كلمة السر الحالية'), 'old-pass-1');
+    await user.type(screen.getByLabelText('كلمة السر الجديدة'), 'my-own-pass-1');
+    await user.type(screen.getByLabelText('اكتب كلمة السر الجديدة تاني'), 'my-own-pass-1');
+    await user.click(screen.getByRole('button', { name: 'تغيير كلمة السر' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/students'));
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+      currentPassword: 'old-pass-1',
+      newPassword: 'my-own-pass-1',
+    });
   });
 });
 
@@ -177,7 +175,7 @@ describe('reset by the admin', () => {
     groups: [],
   };
 
-  it('sets a temporary password and shows it once', async () => {
+  it('sets the password the admin chose and shows it once', async () => {
     api({
       [`GET /instructors/${instructor.id}`]: () => json(200, instructor),
       [`POST /instructors/${instructor.id}/reset-password`]: () => noContent(),
@@ -185,27 +183,26 @@ describe('reset by the admin', () => {
     renderAt(`/instructors/${instructor.id}`);
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole('button', { name: 'كلمة سر مؤقتة' }));
-    const dialog = screen.getByRole('alertdialog', { name: 'كلمة سر مؤقتة لـ Mona Adel' });
+    await user.click(await screen.findByRole('button', { name: 'كلمة سر جديدة' }));
+    const dialog = screen.getByRole('alertdialog', { name: 'كلمة سر جديدة لـ Mona Adel' });
     await user.click(within(dialog).getByRole('button', { name: 'اعمل كلمة سر' }));
-    const generated = (within(dialog).getByLabelText('كلمة السر المؤقتة') as HTMLInputElement)
-      .value;
+    const generated = (within(dialog).getByLabelText('كلمة السر') as HTMLInputElement).value;
     expect(generated).toHaveLength(10);
     await user.click(within(dialog).getByRole('button', { name: 'احفظ كلمة السر' }));
 
     const shown = await screen.findByRole('alertdialog', {
-      name: 'كلمة السر المؤقتة لـ Mona Adel',
+      name: 'كلمة السر الجديدة لـ Mona Adel',
     });
     expect(within(shown).getByText(generated)).toBeInTheDocument();
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
-      temporaryPassword: generated,
+      password: generated,
     });
 
     // Closed, it is gone: opening again starts empty.
     await user.click(within(shown).getByRole('button', { name: 'تمام' }));
     expect(screen.queryByText(generated)).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'كلمة سر مؤقتة' }));
-    expect(screen.getByLabelText('كلمة السر المؤقتة')).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: 'كلمة سر جديدة' }));
+    expect(screen.getByLabelText('كلمة السر')).toHaveValue('');
   });
 
   it('shows a short password’s error in the dialog', async () => {
@@ -217,18 +214,16 @@ describe('reset by the admin', () => {
           title: 'Bad Request',
           status: 400,
           code: 'VALIDATION_FAILED',
-          errors: [{ field: 'temporaryPassword', message: 'too short' }],
+          errors: [{ field: 'password', message: 'too short' }],
         }),
     });
     renderAt(`/instructors/${instructor.id}`);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'كلمة سر مؤقتة' }));
-    await user.type(screen.getByLabelText('كلمة السر المؤقتة'), 'short');
+    await user.click(await screen.findByRole('button', { name: 'كلمة سر جديدة' }));
+    await user.type(screen.getByLabelText('كلمة السر'), 'short');
     await user.click(screen.getByRole('button', { name: 'احفظ كلمة السر' }));
 
-    expect(
-      await screen.findByText('كلمة السر المؤقتة لازم تكون 8 حروف على الاقل'),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('alertdialog', { name: 'كلمة سر مؤقتة لـ Mona Adel' })).toBeVisible();
+    expect(await screen.findByText('كلمة السر لازم تكون 8 حروف على الاقل')).toBeInTheDocument();
+    expect(screen.getByRole('alertdialog', { name: 'كلمة سر جديدة لـ Mona Adel' })).toBeVisible();
   });
 });

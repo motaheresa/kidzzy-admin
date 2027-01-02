@@ -11,7 +11,7 @@ async function errorsOf(cls: new () => object, body: object): Promise<Record<str
   return Object.fromEntries(errors.map((e) => [e.property, Object.values(e.constraints ?? {})]));
 }
 
-const base = { name: 'Mona', temporaryPassword: 'temp-pass-1' };
+const base = { name: 'Mona', password: 'their-pass-1' };
 
 describe('CreateInstructorDto', () => {
   it.each([
@@ -32,7 +32,13 @@ describe('CreateInstructorDto', () => {
   it.each([
     ['a bad email', { email: 'not-an-email' }, 'email'],
     ['a bad phone', { phone: '12ab' }, 'phone'],
-    ['a short password', { email: 'm@k.test', temporaryPassword: 'short' }, 'temporaryPassword'],
+    ['a short password', { email: 'm@k.test', password: 'short' }, 'password'],
+    // The old name is an unknown field now (SCRUM-88).
+    [
+      'the old temporaryPassword',
+      { email: 'm@k.test', temporaryPassword: 'x-pass-12' },
+      'temporaryPassword',
+    ],
     ['a blank name', { email: 'm@k.test', name: '   ' }, 'name'],
     ['an unknown field', { email: 'm@k.test', isActive: false }, 'isActive'],
   ])('refuses %s', async (_label, body, field) => {

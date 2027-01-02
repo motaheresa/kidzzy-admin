@@ -74,18 +74,6 @@ export function cancelledReport(input: {
   };
 }
 
-export function unmarkedReport(input: {
-  groupName: string;
-  scheduledAt: Date;
-  zone: string;
-  instructorName: string;
-}): SessionReportText {
-  return {
-    title: `حصة لسه متسجلتش: جروب ${input.groupName}`,
-    body: `${when(input.scheduledAt, input.zone)}، المدرس ${input.instructorName}`,
-  };
-}
-
 function when(scheduledAt: Date, zone: string): string {
   return `${formatWeekday(scheduledAt, zone)} الساعة ${formatClock(scheduledAt, zone)}`;
 }

@@ -17,7 +17,7 @@ import { NotificationsService } from './notifications.service';
 
 /**
  * The notification center and web-push registration (TS-02). Each route is @SignedIn, matching
- * x-permission in openapi.yaml. A temporary password still cannot call them.
+ * x-permission in openapi.yaml. A user with an evaluation to write still cannot call them.
  */
 @Controller()
 export class NotificationsController {

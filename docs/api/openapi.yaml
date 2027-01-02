@@ -109,7 +109,7 @@ paths:
         refresh cookie (the browser sends it, its path is /api/v1/auth) and, when valid, from the access token, and
         revokes the whole token family. It always clears both cookies (and the legacy refresh cookie) and answers
         204, also when nothing was found, so it is idempotent and tells nothing about which tokens exist. It needs
-        no sign-in for that reason, and it works while a temporary password must be changed. The cookies are
+        no sign-in for that reason, and it works while an evaluation must be written. The cookies are
         SameSite=Strict, so a request started from another site carries none of them and revokes nothing.
       operationId: logout
       x-permission: public
@@ -124,7 +124,7 @@ paths:
         - Auth
       summary: Current user, roles and permissions
       description: >
-        Works while a temporary password must be changed and while an evaluation must be written. pendingEvaluations
+        Works while an evaluation must be written. pendingEvaluations
         is read from the database on every call (the requests that block the user now), so the web can open the
         evaluation screen without waiting for the access token to be refreshed.
       operationId: getMe
@@ -145,12 +145,13 @@ paths:
         - Auth
       summary: Change own password
       description:
-        Works while a temporary password must be changed and while an evaluation must be written (it is one of the
-        routes allowed then). On success the
-        password is replaced, mustChangePassword becomes false, every other session of the user ends, and this device
-        gets new auth cookies (a new session). At most 5 attempts a minute per user.
+        Only for account.change_password, which only the Admin role holds (ADR-0018). An instructor's password is
+        set by the admin (POST /instructors/{id}/reset-password), so an instructor gets 403 FORBIDDEN. Works while an
+        evaluation must be written (it is one of the routes allowed then). On success the password is replaced,
+        every other session of the user ends, and this device gets new auth cookies (a new session). At most 5
+        attempts a minute per user.
       operationId: changePassword
-      x-permission: signed in
+      x-permission: account.change_password
       x-story: US-02
       requestBody:
         required: true
@@ -165,6 +166,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/PasswordChangeRefused'
         '429':
@@ -377,8 +380,10 @@ paths:
     post:
       tags:
         - Instructors
-      summary: Set a temporary password
-      description: The instructor must change it at the next login (mustChangePassword), and every session of theirs ends.
+      summary: Set the instructor's password
+      description:
+        The admin sets the instructor's new password, and the instructor signs in with it (ADR-0018). Every session
+        of theirs ends.
       operationId: resetInstructorPassword
       x-permission: instructors.manage
       x-story: US-02
@@ -2057,7 +2062,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/PasswordChangeRequired'
+          $ref: '#/components/responses/EvaluationRequired'
   /notifications/unread-count:
     get:
       tags:
@@ -2076,7 +2081,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/PasswordChangeRequired'
+          $ref: '#/components/responses/EvaluationRequired'
   /notifications/{id}/read:
     post:
       tags:
@@ -2093,7 +2098,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/PasswordChangeRequired'
+          $ref: '#/components/responses/EvaluationRequired'
         '404':
           $ref: '#/components/responses/NotFound'
   /notifications/read-all:
@@ -2110,7 +2115,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/PasswordChangeRequired'
+          $ref: '#/components/responses/EvaluationRequired'
   /push/public-key:
     get:
       tags:
@@ -2129,7 +2134,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/PasswordChangeRequired'
+          $ref: '#/components/responses/EvaluationRequired'
   /push-subscriptions:
     post:
       tags:
@@ -2156,7 +2161,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/PasswordChangeRequired'
+          $ref: '#/components/responses/EvaluationRequired'
   /push-subscriptions/{id}:
     delete:
       tags:
@@ -2173,7 +2178,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/PasswordChangeRequired'
+          $ref: '#/components/responses/EvaluationRequired'
         '404':
           $ref: '#/components/responses/NotFound'
   /reminder-rules:
@@ -3410,8 +3415,8 @@ components:
             $ref: '#/components/schemas/Problem'
     Forbidden:
       description:
-        Missing permission or not the user's own record (FORBIDDEN), a temporary password must be changed first
-        (PASSWORD_CHANGE_REQUIRED), or an evaluation must be written first (EVALUATION_REQUIRED)
+        Missing permission or not the user's own record (FORBIDDEN), or an evaluation must be written first
+        (EVALUATION_REQUIRED)
       content:
         application/problem+json:
           schema:
@@ -3476,10 +3481,8 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
-    PasswordChangeRequired:
-      description:
-        A temporary password must be changed first (PASSWORD_CHANGE_REQUIRED), or an evaluation must be written first
-        (EVALUATION_REQUIRED)
+    EvaluationRequired:
+      description: An evaluation must be written first (EVALUATION_REQUIRED)
       content:
         application/problem+json:
           schema:
@@ -3632,8 +3635,6 @@ components:
           items:
             type: string
             example: sessions.update:own
-        mustChangePassword:
-          type: boolean
         pendingEvaluations:
           type: integer
           minimum: 0
@@ -3663,7 +3664,6 @@ components:
         - name
         - roles
         - permissions
-        - mustChangePassword
         - pendingEvaluations
         - academy
     Instructor:
@@ -3725,14 +3725,15 @@ components:
         phone:
           type: string
           description: Digits, with optional spaces, dashes, dots or brackets and a leading +; 6 to 20 digits, stored as digits only
-        temporaryPassword:
+        password:
           type: string
           minLength: 8
           maxLength: 128
+          description: The instructor's password, chosen by the admin (ADR-0018)
       additionalProperties: false
       required:
         - name
-        - temporaryPassword
+        - password
       description: At least one of email or phone is required
     InstructorUpdate:
       type: object
@@ -3756,13 +3757,14 @@ components:
     ResetPasswordRequest:
       type: object
       properties:
-        temporaryPassword:
+        password:
           type: string
           minLength: 8
           maxLength: 128
+          description: The instructor's new password, chosen by the admin (ADR-0018)
       additionalProperties: false
       required:
-        - temporaryPassword
+        - password
     GroupRef:
       type: object
       properties:

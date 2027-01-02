@@ -10,7 +10,6 @@ const user: UserWithAccess = {
   name: 'Mona',
   email: 'mona@test.local',
   phone: null,
-  mustChangePassword: false,
   academy: { id: 'a1', name: 'KidzzyCoders', timezone: 'Africa/Cairo' },
   roles: [
     role('Instructor', ['sessions.read:own', 'materials.read:any']),
@@ -37,7 +36,6 @@ describe('toMe', () => {
         'academy',
         'email',
         'id',
-        'mustChangePassword',
         'name',
         'pendingEvaluations',
         'permissions',

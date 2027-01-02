@@ -1,6 +1,6 @@
 export const LOGIN_PATH = '/login';
 export const HOME_PATH = '/';
-/** Where a user with a temporary password must go first (US-02). */
+/** The change-password screen, for account.change_password (the admin, ADR-0018). */
 export const CHANGE_PASSWORD_PATH = '/change-password';
 
 /** The only screen while an evaluation must be written (US-42). */
@@ -40,12 +40,6 @@ export function safeReturnTo(
 export function loginPathFor(location: { pathname: string; search: string }): string {
   const returnTo = `${location.pathname}${location.search}`;
   return `${LOGIN_PATH}?${new URLSearchParams({ returnTo }).toString()}`;
-}
-
-/** "/change-password?returnTo=<the current path and query>", for a temporary password. */
-export function changePasswordPathFor(location: { pathname: string; search: string }): string {
-  const returnTo = `${location.pathname}${location.search}`;
-  return `${CHANGE_PASSWORD_PATH}?${new URLSearchParams({ returnTo }).toString()}`;
 }
 
 /** The evaluation screen, remembering where the user was so they come back after the last one. */

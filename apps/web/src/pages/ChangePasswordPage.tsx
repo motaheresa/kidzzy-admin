@@ -2,8 +2,8 @@ import { Card, CardContent, PageHeader } from '@/components/ui';
 import { ChangePasswordForm, LogoutButton } from '@/features/auth';
 
 /**
- * /change-password: any signed-in user, and the only screen while a temporary password must be
- * replaced (US-02), so it also offers logging out. Composition only.
+ * /change-password: for account.change_password, which only the admin holds (ADR-0018).
+ * Composition only.
  */
 export function ChangePasswordPage() {
   return (

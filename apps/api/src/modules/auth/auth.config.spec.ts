@@ -6,18 +6,20 @@ describe('isAccessTokenPayload', () => {
     aid: 'a1',
     sid: 's1',
     perms: ['groups.read:own'],
-    mustChangePassword: false,
     pendingEvaluation: false,
   };
 
-  it('accepts the shape the app issues, with either value of mustChangePassword', () => {
+  it('accepts the shape the app issues', () => {
     expect(isAccessTokenPayload(valid)).toBe(true);
+  });
+
+  it('accepts a token issued before SCRUM-88, whatever its mustChangePassword said', () => {
+    // The claim is no longer read: a user flagged before the deploy is not held back by it.
     expect(isAccessTokenPayload({ ...valid, mustChangePassword: true })).toBe(true);
+    expect(isAccessTokenPayload({ ...valid, mustChangePassword: false })).toBe(true);
   });
 
   it.each([
-    ['no mustChangePassword', { ...valid, mustChangePassword: undefined }],
-    ['mustChangePassword as a string', { ...valid, mustChangePassword: 'false' }],
     [
       'no pendingEvaluation (a token issued before US-42)',
       { ...valid, pendingEvaluation: undefined },

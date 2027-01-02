@@ -31,7 +31,6 @@ const admin: Me = {
     'groups.read:any',
     'instructors.read:any',
   ],
-  mustChangePassword: false,
   pendingEvaluations: 0,
   academy: { id: 'a1', name: 'KidzzyCoders', timezone: 'Africa/Cairo' },
 };

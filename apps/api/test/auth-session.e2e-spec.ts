@@ -116,7 +116,6 @@ describe('Session lifecycle (e2e)', () => {
           aid: academyId,
           sid: randomUUID(),
           perms: [],
-          mustChangePassword: false,
           exp: now() - 60,
         },
         secret,
@@ -161,7 +160,6 @@ describe('Session lifecycle (e2e)', () => {
           aid: academyId,
           sid: randomUUID(),
           perms: [],
-          mustChangePassword: false,
           exp: now() - 60,
         },
         secret,
@@ -191,26 +189,6 @@ describe('Session lifecycle (e2e)', () => {
       const cookies = await signIn();
       await logout(`refresh_token=${cookies.refresh_token.value}`).expect(204);
       await logout(`refresh_token=${cookies.refresh_token.value}`).expect(204);
-    });
-
-    it('works while a temporary password must still be changed', async () => {
-      await prisma.unscoped.user.update({
-        where: { id: userId },
-        data: { mustChangePassword: true },
-      });
-      try {
-        const cookies = await signIn();
-        await logout(
-          `access_token=${cookies.access_token.value}`,
-          `refresh_token=${cookies.refresh_token.value}`,
-        ).expect(204);
-        await refresh(`refresh_token=${cookies.refresh_token.value}`).expect(401);
-      } finally {
-        await prisma.unscoped.user.update({
-          where: { id: userId },
-          data: { mustChangePassword: false },
-        });
-      }
     });
 
     it('does not end another session of the same user', async () => {

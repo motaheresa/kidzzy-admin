@@ -31,9 +31,10 @@ export class CreateInstructorDto {
   @IsPhone()
   phone?: string;
 
-  // The upper limit stops very long inputs from making the hash slow on purpose.
+  // The password the admin chose; the instructor signs in with it (ADR-0018). The upper limit
+  // stops very long inputs from making the hash slow on purpose.
   @IsString()
   @MinLength(8)
   @MaxLength(128)
-  temporaryPassword!: string;
+  password!: string;
 }

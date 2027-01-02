@@ -4,7 +4,7 @@ import { EvaluationRequiredScreen } from '@/features/evaluations';
 
 /**
  * /evaluation: the only screen while an evaluation must be written (US-42), so it also offers
- * logging out, like the change-password screen. Composition only.
+ * logging out. Composition only.
  */
 export function EvaluationPage() {
   return (

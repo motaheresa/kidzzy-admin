@@ -15,7 +15,6 @@ const admin: Me = {
   phone: null,
   roles: ['Admin'],
   permissions: ['materials.read:any', 'materials.manage:any'],
-  mustChangePassword: false,
   pendingEvaluations: 0,
   academy: { id: 'a1', name: 'KidzzyCoders', timezone: 'Africa/Cairo' },
 };

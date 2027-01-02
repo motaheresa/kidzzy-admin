@@ -1,11 +1,5 @@
 import type { ExecutionContext } from '@nestjs/common';
-import {
-  AllowedDuringEvaluation,
-  AllowedDuringPasswordChange,
-  Public,
-  RequirePermission,
-  SignedIn,
-} from './access.decorators';
+import { AllowedDuringEvaluation, Public, RequirePermission, SignedIn } from './access.decorators';
 import { PermissionsGuard } from './permissions.guard';
 
 // Decorated handlers to run the guard against, as Nest would.
@@ -15,7 +9,7 @@ class Routes {
   @RequirePermission('groups.read') readGroups() {}
   undeclared() {}
   @Public() @SignedIn() twice() {}
-  @SignedIn() @AllowedDuringPasswordChange() @AllowedDuringEvaluation() changePassword() {}
+  @RequirePermission('account.change_password') @AllowedDuringEvaluation() changePassword() {}
   @RequirePermission('evaluations.write') @AllowedDuringEvaluation() submitEvaluation() {}
 }
 
@@ -28,7 +22,7 @@ class ClassLevel {
 function contextFor(
   controller: new () => object,
   method: string,
-  auth?: { permissions: string[]; mustChangePassword?: boolean; pendingEvaluation?: boolean },
+  auth?: { permissions: string[]; pendingEvaluation?: boolean; mustChangePassword?: boolean },
 ): ExecutionContext {
   const handler = (controller.prototype as Record<string, () => void>)[method];
   return {
@@ -58,46 +52,10 @@ const codeOf = (fn: () => unknown) => {
 
 describe('PermissionsGuard', () => {
   const guard = new PermissionsGuard();
-  const signedIn = (permissions: string[] = []) => ({
-    permissions,
-    mustChangePassword: false,
-    pendingEvaluation: false,
-  });
-
-  describe('while the password must be changed (US-02)', () => {
-    const mustChange = (permissions: string[] = []) => ({ permissions, mustChangePassword: true });
-
-    it.each([
-      ['a permission route the user holds', 'readGroups', ['groups.read:any']],
-      ['a signed-in route', 'signedIn', []],
-    ])('refuses %s with PASSWORD_CHANGE_REQUIRED (403)', (_label, method, permissions) => {
-      const run = () => guard.canActivate(contextFor(Routes, method, mustChange(permissions)));
-      expect(status(run)).toBe(403);
-      expect(codeOf(run)).toBe('PASSWORD_CHANGE_REQUIRED');
-    });
-
-    it('lets an @AllowedDuringPasswordChange() route and a public route through', () => {
-      expect(
-        status(() => guard.canActivate(contextFor(Routes, 'changePassword', mustChange()))),
-      ).toBe('allowed');
-      expect(status(() => guard.canActivate(contextFor(Routes, 'open', mustChange())))).toBe(
-        'allowed',
-      );
-    });
-
-    it('says PASSWORD_CHANGE_REQUIRED before FORBIDDEN, so the client knows what to do', () => {
-      expect(codeOf(() => guard.canActivate(contextFor(Routes, 'readGroups', mustChange())))).toBe(
-        'PASSWORD_CHANGE_REQUIRED',
-      );
-    });
-  });
+  const signedIn = (permissions: string[] = []) => ({ permissions, pendingEvaluation: false });
 
   describe('while an evaluation must be written (US-42)', () => {
-    const pending = (permissions: string[] = []) => ({
-      permissions,
-      mustChangePassword: false,
-      pendingEvaluation: true,
-    });
+    const pending = (permissions: string[] = []) => ({ permissions, pendingEvaluation: true });
 
     it.each([
       ['a permission route the user holds', 'readGroups', ['groups.read:any']],
@@ -113,7 +71,8 @@ describe('PermissionsGuard', () => {
       expect(status(() => guard.canActivate(contextFor(Routes, 'submitEvaluation', writer)))).toBe(
         'allowed',
       );
-      expect(status(() => guard.canActivate(contextFor(Routes, 'changePassword', writer)))).toBe(
+      const admin = pending(['account.change_password:own']);
+      expect(status(() => guard.canActivate(contextFor(Routes, 'changePassword', admin)))).toBe(
         'allowed',
       );
       expect(status(() => guard.canActivate(contextFor(Routes, 'open', pending())))).toBe(
@@ -132,28 +91,23 @@ describe('PermissionsGuard', () => {
         'EVALUATION_REQUIRED',
       );
     });
+  });
 
-    it('lets the password gate win: a temporary password is changed first', () => {
-      const both = {
-        permissions: ['groups.read:any'],
-        mustChangePassword: true,
-        pendingEvaluation: true,
-      };
-      expect(codeOf(() => guard.canActivate(contextFor(Routes, 'readGroups', both)))).toBe(
-        'PASSWORD_CHANGE_REQUIRED',
-      );
-      // An evaluation route is not a password-change route: the password still comes first.
-      expect(
-        codeOf(() =>
-          guard.canActivate(
-            contextFor(Routes, 'submitEvaluation', {
-              ...both,
-              permissions: ['evaluations.write:own'],
-            }),
-          ),
-        ),
-      ).toBe('PASSWORD_CHANGE_REQUIRED');
+  describe("changing one's own password (ADR-0018)", () => {
+    it('is only for account.change_password, which only the admin holds', () => {
+      const run = (permissions: string[]) => () =>
+        guard.canActivate(contextFor(Routes, 'changePassword', signedIn(permissions)));
+      expect(status(run(['account.change_password:own']))).toBe('allowed');
+      // An instructor holds no such key: 403 FORBIDDEN.
+      expect(codeOf(run(['sessions.read:own', 'groups.read:own']))).toBe('FORBIDDEN');
     });
+  });
+
+  it('ignores mustChangePassword on a token issued before SCRUM-88', () => {
+    const flagged = { permissions: ['groups.read:any'], mustChangePassword: true };
+    expect(status(() => guard.canActivate(contextFor(Routes, 'readGroups', flagged)))).toBe(
+      'allowed',
+    );
   });
 
   it('lets anyone through a @Public() route, even without a login', () => {
