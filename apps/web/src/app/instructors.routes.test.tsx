@@ -16,6 +16,7 @@ const admin: Me = {
   roles: ['Admin'],
   permissions: ['instructors.read:any', 'instructors.manage:any'],
   pendingEvaluations: 0,
+  status: 'active',
   academy: { id: 'a1', name: 'KidzzyCoders', timezone: 'Africa/Cairo' },
 };
 const instructorUser: Me = {
@@ -30,7 +31,7 @@ const mona: Instructor = {
   name: 'Mona Adel',
   email: 'mona@test.local',
   phone: '01012345678',
-  isActive: true,
+  status: 'active',
   createdAt: '2026-10-16T08:30:00.000Z',
 };
 
@@ -127,9 +128,30 @@ describe('instructors list', () => {
     const router = renderAt('/instructors');
     await screen.findByRole('link', { name: 'Mona Adel' });
 
-    await userEvent.setup().click(screen.getByRole('radio', { name: 'متوقفين' }));
-    await waitFor(() => expect(router.state.location.search).toBe('?isActive=false'));
-    await waitFor(() => expect(calls.at(-1)?.url.searchParams.get('isActive')).toBe('false'));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('radio', { name: 'متوقفين' }));
+    await waitFor(() => expect(router.state.location.search).toBe('?status=inactive'));
+    await waitFor(() => expect(calls.at(-1)?.url.searchParams.get('status')).toBe('inactive'));
+
+    await user.click(screen.getByRole('radio', { name: 'في الانتظار' }));
+    await waitFor(() => expect(router.state.location.search).toBe('?status=waiting'));
+    await waitFor(() => expect(calls.at(-1)?.url.searchParams.get('status')).toBe('waiting'));
+
+    await user.click(screen.getByRole('radio', { name: 'الكل' }));
+    await waitFor(() => expect(router.state.location.search).toBe(''));
+    expect(calls.at(-1)?.url.searchParams.has('status')).toBe(false);
+  });
+
+  it("shows each instructor's status as a badge (SCRUM-89)", async () => {
+    const reserve: Instructor = { ...mona, id: 'reserve-id', name: 'Reserve', status: 'waiting' };
+    const gone: Instructor = { ...mona, id: 'gone-id', name: 'Gone', status: 'inactive' };
+    api(admin, { 'GET /instructors': () => json(200, page([mona, reserve, gone])) });
+    renderAt('/instructors');
+    const row = async (name: string) =>
+      (await screen.findByRole('link', { name })).closest('tr') as HTMLElement;
+    expect(within(await row('Mona Adel')).getByText('شغال')).toBeInTheDocument();
+    expect(within(await row('Reserve')).getByText('في الانتظار')).toBeInTheDocument();
+    expect(within(await row('Gone')).getByText('متوقف')).toBeInTheDocument();
   });
 
   it('invites to add the first instructor when there is none', async () => {
@@ -182,6 +204,7 @@ describe('create instructor', () => {
       name: 'Mona Adel',
       email: 'mona@test.local',
       password: 'set-by-admin-1',
+      status: 'active',
     });
 
     await user.click(screen.getByRole('button', { name: 'اضافة المدرس' }));
@@ -190,11 +213,110 @@ describe('create instructor', () => {
   });
 });
 
+describe('create instructor on the waiting list (SCRUM-89)', () => {
+  it('sends the status chosen, active by default', async () => {
+    api(admin, {
+      'POST /instructors': () => json(201, { ...mona, status: 'waiting' }),
+      [`GET /instructors/${mona.id}`]: () =>
+        json(200, { ...mona, status: 'waiting', groups: [] } satisfies InstructorDetail),
+    });
+    renderAt('/instructors/new');
+    const user = userEvent.setup();
+    expect(await screen.findByRole('radio', { name: 'نشط' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await user.type(screen.getByLabelText('الاسم'), 'Mona Adel');
+    await user.type(screen.getByLabelText('الايميل'), 'mona@test.local');
+    await user.type(screen.getByLabelText('كلمة السر'), 'set-by-admin-1');
+    await user.click(screen.getByRole('radio', { name: 'في الانتظار' }));
+    expect(screen.getByText(/مش هيشوف غير رسالة الانتظار/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'اضافة المدرس' }));
+
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+        name: 'Mona Adel',
+        email: 'mona@test.local',
+        password: 'set-by-admin-1',
+        status: 'waiting',
+      }),
+    );
+  });
+});
+
+describe('instructor status actions (SCRUM-89)', () => {
+  const detail = (status: Instructor['status']) =>
+    ({ ...mona, status, groups: [] }) satisfies InstructorDetail;
+  const buttons = () =>
+    ['فعله', 'حطه في الانتظار', 'اقفل الحساب'].filter((name) =>
+      screen.queryByRole('button', { name }),
+    );
+
+  it.each([
+    ['active', ['حطه في الانتظار', 'اقفل الحساب']],
+    ['waiting', ['فعله', 'اقفل الحساب']],
+    ['inactive', ['فعله', 'حطه في الانتظار']],
+  ] as const)('offers the actions of a %s instructor', async (status, expected) => {
+    api(admin, { [`GET /instructors/${mona.id}`]: () => json(200, detail(status)) });
+    renderAt(`/instructors/${mona.id}`);
+    await screen.findByRole('heading', { name: 'Mona Adel' });
+    expect(buttons()).toEqual(expected);
+  });
+
+  it('puts on the waiting list after a confirmation', async () => {
+    api(admin, {
+      [`GET /instructors/${mona.id}`]: () => json(200, detail('active')),
+      [`POST /instructors/${mona.id}/waitlist`]: () => json(200, { ...mona, status: 'waiting' }),
+    });
+    renderAt(`/instructors/${mona.id}`);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'حطه في الانتظار' }));
+    const dialog = screen.getByRole('alertdialog', { name: 'تحط Mona Adel في قايمة الانتظار؟' });
+    expect(calls.some((c) => c.method === 'POST')).toBe(false);
+    await user.click(within(dialog).getByRole('button', { name: 'ايوه، حطه في الانتظار' }));
+
+    expect(await screen.findByText('في الانتظار')).toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(buttons()).toEqual(['فعله', 'اقفل الحساب']);
+  });
+
+  it('shows the 409 of an instructor who still teaches, in the dialog', async () => {
+    api(admin, {
+      [`GET /instructors/${mona.id}`]: () => json(200, detail('active')),
+      [`POST /instructors/${mona.id}/waitlist`]: () => problem(409, 'INSTRUCTOR_HAS_GROUPS'),
+    });
+    renderAt(`/instructors/${mona.id}`);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'حطه في الانتظار' }));
+    const dialog = screen.getByRole('alertdialog');
+    await user.click(within(dialog).getByRole('button', { name: 'ايوه، حطه في الانتظار' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'المدرس لسه بيدرّس جروبات شغالة',
+    );
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    expect(screen.getByText('شغال')).toBeInTheDocument();
+  });
+
+  it('activates a waiting instructor at once', async () => {
+    api(admin, {
+      [`GET /instructors/${mona.id}`]: () => json(200, detail('waiting')),
+      [`POST /instructors/${mona.id}/reactivate`]: () => json(200, { ...mona, status: 'active' }),
+    });
+    renderAt(`/instructors/${mona.id}`);
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'فعله' }));
+    expect(await screen.findByText('شغال')).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === 'POST').map((c) => c.url.pathname)).toEqual([
+      `/api/v1/instructors/${mona.id}/reactivate`,
+    ]);
+  });
+});
+
 describe('instructor detail', () => {
   it('shows the data and no groups, and deactivates after a confirmation', async () => {
     api(admin, {
       [`GET /instructors/${mona.id}`]: () => json(200, { ...mona, groups: [] }),
-      [`POST /instructors/${mona.id}/deactivate`]: () => json(200, { ...mona, isActive: false }),
+      [`POST /instructors/${mona.id}/deactivate`]: () => json(200, { ...mona, status: 'inactive' }),
     });
     renderAt(`/instructors/${mona.id}`);
     const user = userEvent.setup();
@@ -203,13 +325,13 @@ describe('instructor detail', () => {
     expect(screen.getByText('mona@test.local')).toBeInTheDocument();
     expect(screen.getByText('مفيش جروبات لسه')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'ايقاف المدرس' }));
-    const dialog = screen.getByRole('alertdialog', { name: 'توقف Mona Adel؟' });
-    await user.click(within(dialog).getByRole('button', { name: 'ايوه، وقفه' }));
+    await user.click(screen.getByRole('button', { name: 'اقفل الحساب' }));
+    const dialog = screen.getByRole('alertdialog', { name: 'تقفل حساب Mona Adel؟' });
+    await user.click(within(dialog).getByRole('button', { name: 'ايوه، اقفله' }));
 
     expect(await screen.findByText('متوقف')).toBeInTheDocument();
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'تشغيل المدرس تاني' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'فعله' })).toBeInTheDocument();
     expect(calls.filter((c) => c.method === 'POST').map((c) => c.url.pathname)).toEqual([
       `/api/v1/instructors/${mona.id}/deactivate`,
     ]);

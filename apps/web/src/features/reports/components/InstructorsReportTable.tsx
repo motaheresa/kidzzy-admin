@@ -91,7 +91,12 @@ export function InstructorsReportTable({
             <TableRow key={row.instructorId}>
               <TableCell className="font-medium whitespace-nowrap">
                 {row.name}
-                {!row.isActive && (
+                {row.status === 'waiting' && (
+                  <Badge variant="warning" className="ms-2">
+                    في الانتظار
+                  </Badge>
+                )}
+                {row.status === 'inactive' && (
                   <Badge variant="neutral" className="ms-2">
                     غير نشط
                   </Badge>

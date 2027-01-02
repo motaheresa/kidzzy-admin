@@ -11,10 +11,14 @@ import { normalizeError } from './normalize';
 const SILENT_KINDS: ReadonlySet<ErrorKind> = new Set(['unauthenticated', 'validation']);
 
 /**
- * Codes the global reporter never toasts: EVALUATION_REQUIRED, because the app opens the
- * evaluation screen instead (US-42), and a toast on every refused request would only be noise.
+ * Codes the global reporter never toasts: EVALUATION_REQUIRED and ACCOUNT_WAITING, because the
+ * app opens the evaluation screen (US-42) or the waiting screen (SCRUM-89) instead, and a toast on
+ * every refused request would only be noise.
  */
-const SILENT_CODES: ReadonlySet<string> = new Set([ErrorCode.EvaluationRequired]);
+const SILENT_CODES: ReadonlySet<string> = new Set([
+  ErrorCode.EvaluationRequired,
+  ErrorCode.AccountWaiting,
+]);
 
 /** A request the caller cancelled (left the screen, newer query): not an error to report. */
 export function isCancellation(error: unknown): boolean {

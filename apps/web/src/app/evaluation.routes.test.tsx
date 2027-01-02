@@ -16,6 +16,7 @@ const instructor: Me = {
   roles: ['Instructor'],
   permissions: ['students.read:own', 'groups.read:own', 'evaluations.write:own'],
   pendingEvaluations: 0,
+  status: 'active',
   academy: { id: 'a1', name: 'KidzzyCoders', timezone: 'Africa/Cairo' },
 };
 

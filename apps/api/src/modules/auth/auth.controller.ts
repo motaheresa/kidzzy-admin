@@ -28,7 +28,13 @@ import { AuthService, type IssuedTokens } from './auth.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 import type { AuthenticatedRequest } from './jwt-auth.guard';
-import { AllowedDuringEvaluation, Public, RequirePermission, SignedIn } from './access.decorators';
+import {
+  AllowedDuringEvaluation,
+  AllowedWhileWaiting,
+  Public,
+  RequirePermission,
+  SignedIn,
+} from './access.decorators';
 import { UserThrottlerGuard } from './user-throttler.guard';
 
 /**
@@ -77,6 +83,7 @@ export class AuthController {
   /** GET /auth/me (US-03): who is signed in. The web app's session check on every start. */
   @SignedIn()
   @AllowedDuringEvaluation() // the app needs it to show the evaluation screen (US-42)
+  @AllowedWhileWaiting() // and the waiting screen (SCRUM-89)
   @Get('me')
   me(@Req() req: AuthenticatedRequest): Promise<Me> {
     return this.auth.loadMe(req.auth.userId);

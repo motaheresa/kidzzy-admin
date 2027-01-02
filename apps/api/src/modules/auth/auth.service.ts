@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Transactional } from '@nestjs-cls/transactional';
-import { ErrorCode, type Me } from '@kidzzy/shared';
+import { ErrorCode, InstructorStatus, type Me } from '@kidzzy/shared';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { AppException } from '../../common/errors/app.exception';
 import { Clock } from '../sessions/clock';
@@ -241,8 +241,9 @@ export class AuthService {
   /**
    * The signed-in user with roles and permission keys; runs in the user's tenant context.
    * A user deactivated after logging in gets 401 UNAUTHENTICATED, never a stale Me.
-   * pendingEvaluations is read from the database every time (US-42): login and refresh turn it
-   * into the token's pendingEvaluation claim, and /auth/me lets the web gate at once.
+   * pendingEvaluations and status are read from the database every time (US-42, SCRUM-89): login
+   * and refresh turn them into the token's pendingEvaluation and waitingList claims, and /auth/me
+   * lets the web gate at once.
    */
   async loadMe(userId: string): Promise<Me> {
     const user = await this.users.findActiveWithAccess(userId);
@@ -254,7 +255,7 @@ export class AuthService {
     userId: string,
     academyId: string,
     sessionId: string,
-    access: Pick<Me, 'permissions' | 'pendingEvaluations'>,
+    access: Pick<Me, 'permissions' | 'pendingEvaluations' | 'status'>,
     sessionExpiresAt: Date | undefined,
   ): Promise<IssuedTokens> {
     const payload: AccessTokenPayload = {
@@ -263,6 +264,7 @@ export class AuthService {
       sid: sessionId,
       perms: access.permissions,
       pendingEvaluation: access.pendingEvaluations > 0,
+      waitingList: access.status === InstructorStatus.Waiting,
     };
     const accessToken = await this.jwt.signAsync(payload);
 

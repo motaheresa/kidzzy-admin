@@ -13,7 +13,7 @@ function row(name: string, over: Partial<InstructorsReportRow> = {}): Instructor
   return {
     instructorId: `id-${name}`,
     name,
-    isActive: true,
+    status: 'active',
     activeGroups: 1,
     held: 0,
     cancelled: 0,

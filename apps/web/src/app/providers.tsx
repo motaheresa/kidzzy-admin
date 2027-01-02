@@ -16,8 +16,9 @@ import { createQueryClient, type QueryClient } from '@/lib/query';
  * the user to /login with returnTo, and the public layout simply shows the login form.
  *
  * When any query or mutation answers 403 EVALUATION_REQUIRED (an evaluation was asked for while
- * this screen was open), the session is read again: it then counts the pending evaluations, and
- * the protected layout sends the user to the evaluation screen (US-42).
+ * this screen was open) or ACCOUNT_WAITING (the admin moved the account to the waiting list), the
+ * session is read again: its fields then open the evaluation screen (US-42) or the waiting screen
+ * (SCRUM-89).
  */
 export function AppProviders({
   children,
@@ -33,7 +34,10 @@ export function AppProviders({
   useEffect(() => {
     const onError = (error: unknown) => {
       // A gate the token says is closed: refetch the user, whose fields open the right screen.
-      if (isAppError(error) && error.code === ErrorCode.EvaluationRequired) {
+      if (
+        isAppError(error) &&
+        (error.code === ErrorCode.EvaluationRequired || error.code === ErrorCode.AccountWaiting)
+      ) {
         void queryClient.invalidateQueries({ queryKey: authKeys.me() });
       }
     };

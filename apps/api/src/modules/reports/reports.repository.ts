@@ -304,7 +304,7 @@ export class ReportsRepository {
   listInstructors(): Promise<StatInstructor[]> {
     return this.txHost.tx.user.findMany({
       where: { roles: { some: { role: { name: SystemRole.Instructor, isSystem: true } } } },
-      select: { id: true, name: true, isActive: true },
+      select: { id: true, name: true, isActive: true, onWaitingList: true },
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
     });
   }

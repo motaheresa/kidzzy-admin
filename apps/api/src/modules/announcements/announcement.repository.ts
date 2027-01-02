@@ -45,6 +45,9 @@ export interface AudienceUserRow {
  * resolve an audience included. Rows are tenant-scoped by the extension, so another academy's
  * role or user is never found.
  */
+/** The users who can receive an announcement: active and not on the waiting list. */
+const WORKING = { isActive: true, onWaitingList: false } as const;
+
 @Injectable()
 export class AnnouncementRepository {
   constructor(
@@ -52,19 +55,22 @@ export class AnnouncementRepository {
     private readonly tenant: TenantContext,
   ) {}
 
+  // "Active" here means able to work: signed-in users on the waiting list (SCRUM-89) receive no
+  // announcement, like deactivated ones.
+
   /** Every active user of the academy but one (the sender). */
   listActiveUserIds(excludingId: string): Promise<string[]> {
-    return this.ids({ isActive: true, id: { not: excludingId } });
+    return this.ids({ ...WORKING, id: { not: excludingId } });
   }
 
   /** Every active user holding the role, but one. */
   listActiveUserIdsInRole(roleId: string, excludingId: string): Promise<string[]> {
-    return this.ids({ isActive: true, id: { not: excludingId }, roles: { some: { roleId } } });
+    return this.ids({ ...WORKING, id: { not: excludingId }, roles: { some: { roleId } } });
   }
 
   /** Which of these ids are active users of the academy. The caller compares the two lists. */
   listActiveUserIdsAmong(ids: string[]): Promise<string[]> {
-    return this.ids({ isActive: true, id: { in: ids } });
+    return this.ids({ ...WORKING, id: { in: ids } });
   }
 
   /** Null when there is no such role in this academy. */
@@ -102,7 +108,8 @@ export class AnnouncementRepository {
   }
 
   /**
-   * One page of the active users the picker offers, by name, except one (the sender). The search
+   * One page of the active users the picker offers, by name, except one (the sender). A user on
+   * the waiting list is not offered (SCRUM-89). The search
    * matches part of the name in its search form or of the email. Raw SQL because the text is the
    * user's: Prisma's `contains` would treat % and _ as wildcards. Raw SQL is not tenant-scoped,
    * so it filters by academy_id itself.
@@ -115,7 +122,7 @@ export class AnnouncementRepository {
     const academyId = this.tenant.requireAcademyId();
     const conditions = [
       Prisma.sql`u.academy_id = ${academyId}::uuid`,
-      Prisma.sql`u.is_active`,
+      Prisma.sql`u.is_active AND NOT u.on_waiting_list`,
       Prisma.sql`u.id <> ${excludingId}::uuid`,
     ];
     if (search) {

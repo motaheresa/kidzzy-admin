@@ -97,7 +97,7 @@ describe('Instructors (e2e)', () => {
         name: 'Mona Adel',
         email: `mona-${stamp}@test.local`,
         phone: '01012345678',
-        isActive: true,
+        status: 'active',
         createdAt: expect.any(String) as string,
       });
       expect(Object.keys(body)).not.toContain('passwordHash');
@@ -170,6 +170,9 @@ describe('Instructors (e2e)', () => {
       await createInstructor({ name: 'Search Target', email: mail('target') }).expect(201);
       await createInstructor({ name: 'Percent 100% sure', email: mail('percent') }).expect(201);
       await createInstructor({ name: 'Under_score', email: mail('under') }).expect(201);
+      await createInstructor({ name: 'Reserve', email: mail('reserve'), status: 'waiting' }).expect(
+        201,
+      );
       const sleeper = await createInstructor({ name: 'Sleeping', email: mail('sleep') });
       await request(server())
         .post(api(`/instructors/${(sleeper.body as Instructor).id}/deactivate`))
@@ -214,19 +217,25 @@ describe('Instructors (e2e)', () => {
       expect((await list({ search: '_' })).data.map((i) => i.name)).toEqual(['Under_score']);
     });
 
-    it('filters by isActive', async () => {
-      const inactive = await list({ isActive: false, pageSize: 100 });
+    it('filters by status', async () => {
+      const inactive = await list({ status: 'inactive', pageSize: 100 });
       expect(inactive.data.map((i) => i.name)).toEqual(['Sleeping']);
-      const active = await list({ isActive: true, pageSize: 100 });
-      expect(active.data.every((i) => i.isActive)).toBe(true);
+      const active = await list({ status: 'active', pageSize: 100 });
+      expect(active.data.every((i) => i.status === 'active')).toBe(true);
       expect(active.data.map((i) => i.name)).not.toContain('Sleeping');
+      expect(active.data.map((i) => i.name)).not.toContain('Reserve');
+      const waiting = await list({ status: 'waiting', pageSize: 100 });
+      expect(waiting.data.map((i) => i.name)).toEqual(['Reserve']);
+      const all = await list({ pageSize: 100 });
+      expect(all.meta.total).toBe(active.meta.total + waiting.meta.total + inactive.meta.total);
     });
 
     it.each([
       [{ page: 0 }],
       [{ pageSize: 101 }],
       [{ page: 'two' }],
-      [{ isActive: 'yes' }],
+      [{ status: 'busy' }],
+      [{ isActive: 'true' }],
       [{ role: 'admin' }],
     ])('refuses the query %j (400)', async (query) => {
       await request(server()).get(api('/instructors')).query(query).set(as(adminToken)).expect(400);
@@ -310,7 +319,7 @@ describe('Instructors (e2e)', () => {
         .post(api(`/instructors/${created.id}/deactivate`))
         .set(as(adminToken))
         .expect(200);
-      expect(res.body).toEqual({ ...created, isActive: false });
+      expect(res.body).toEqual({ ...created, status: 'inactive' });
 
       // AC: cannot log in, and the session cannot be refreshed.
       expect((await signIn(email)).status).toBe(401);
@@ -320,7 +329,7 @@ describe('Instructors (e2e)', () => {
         .expect(401);
 
       // AC: the history stays; nothing was deleted.
-      const listed = await list({ isActive: false, pageSize: 100 });
+      const listed = await list({ status: 'inactive', pageSize: 100 });
       expect(listed.data.map((i) => i.id)).toContain(created.id);
 
       // Idempotent.
@@ -333,7 +342,7 @@ describe('Instructors (e2e)', () => {
         .post(api(`/instructors/${created.id}/reactivate`))
         .set(as(adminToken))
         .expect(200);
-      expect(back.body).toMatchObject({ isActive: true });
+      expect(back.body).toMatchObject({ status: 'active' });
       expect((await signIn(email)).status).toBe(200);
     });
 
@@ -355,6 +364,7 @@ describe('Instructors (e2e)', () => {
       ['patch', `/instructors/${randomUUID()}`],
       ['post', `/instructors/${randomUUID()}/deactivate`],
       ['post', `/instructors/${randomUUID()}/reactivate`],
+      ['post', `/instructors/${randomUUID()}/waitlist`],
     ] as const)('refuses an instructor: %s %s (403)', async (method, path) => {
       const res = await request(server())[method](api(path)).set(as(instructorToken)).send({});
       expect(res.status).toBe(403);

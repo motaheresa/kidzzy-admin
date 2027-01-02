@@ -1,6 +1,6 @@
 import { KeyRoundIcon } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Alert, Button, FormField } from '@/components/ui';
+import { Alert, Button, FormField, ToggleGroup, ToggleGroupItem } from '@/components/ui';
 import type { AppError } from '@/lib/errors';
 import { generatePassword } from '../password';
 
@@ -10,6 +10,8 @@ export interface InstructorFormValues {
   email: string;
   phone: string;
   password: string;
+  /** The status a new account starts in (SCRUM-89). */
+  status: 'active' | 'waiting';
 }
 
 const EMAIL_OR_PHONE = 'اكتب ايميل او رقم موبايل، واحد منهم على الاقل';
@@ -17,7 +19,8 @@ const EMAIL_OR_PHONE = 'اكتب ايميل او رقم موبايل، واحد 
 /**
  * The instructor's data, for both create and edit. The values are trimmed; the caller turns
  * them into the API body. With `askPassword`, it also asks for the password (ADR-0018), with a
- * button that generates one (shown in clear text, because the admin passes it on).
+ * button that generates one (shown in clear text, because the admin passes it on), and whether
+ * the account starts active or on the waiting list (SCRUM-89).
  *
  * The API decides what is valid and the form shows its answer under each field (AppError
  * fieldErrors, including EMAIL_TAKEN / PHONE_TAKEN). The one rule checked here first is
@@ -43,6 +46,7 @@ export function InstructorForm({
     email: initial?.email ?? '',
     phone: initial?.phone ?? '',
     password: '',
+    status: 'active',
   });
   const [missingLogin, setMissingLogin] = useState(false);
   const fieldErrors = error?.fieldErrors ?? {};
@@ -57,6 +61,7 @@ export function InstructorForm({
       email: values.email.trim(),
       phone: values.phone.trim(),
       password: values.password,
+      status: values.status,
     };
     const noLogin = !trimmed.email && !trimmed.phone;
     setMissingLogin(noLogin);
@@ -122,6 +127,34 @@ export function InstructorForm({
             <KeyRoundIcon aria-hidden="true" />
             اعمل كلمة سر
           </Button>
+        </div>
+      )}
+
+      {askPassword && (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium" aria-hidden="true">
+            الحالة
+          </span>
+          <ToggleGroup
+            type="single"
+            // Radix lays a toggle group out left to right unless it is told otherwise.
+            dir="rtl"
+            aria-label="الحالة"
+            className="self-start"
+            value={values.status}
+            // An empty value is a second click on the chosen one: it stays chosen.
+            onValueChange={(value) => {
+              if (value) set('status')(value);
+            }}
+          >
+            <ToggleGroupItem value="active">نشط</ToggleGroupItem>
+            <ToggleGroupItem value="waiting">في الانتظار</ToggleGroupItem>
+          </ToggleGroup>
+          {values.status === 'waiting' && (
+            <p className="text-xs text-muted-foreground">
+              هيقدر يسجل دخول بس مش هيشوف غير رسالة الانتظار لحد ما تفعله.
+            </p>
+          )}
         </div>
       )}
 

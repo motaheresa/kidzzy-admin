@@ -19,6 +19,7 @@ const admin: Me = {
   roles: ['Admin'],
   permissions: ['sessions.read:any', 'sessions.update:any', 'groups.read:any'],
   pendingEvaluations: 0,
+  status: 'active',
   academy: { id: 'a1', name: 'KidzzyCoders', timezone: 'Africa/Cairo' },
 };
 const instructorUser: Me = {

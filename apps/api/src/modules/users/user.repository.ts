@@ -17,6 +17,8 @@ export interface UserWithAccess {
   name: string;
   email: string | null;
   phone: string | null;
+  /** On the waiting list (SCRUM-89): Me.status says waiting. */
+  onWaitingList: boolean;
   academy: { id: string; name: string; timezone: string };
   roles: { role: { name: string; permissions: { permission: { key: string } }[] } }[];
 }
@@ -84,6 +86,7 @@ export class UserRepository {
         name: true,
         email: true,
         phone: true,
+        onWaitingList: true,
         academy: { select: { id: true, name: true, timezone: true } },
         roles: {
           select: {

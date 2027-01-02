@@ -248,6 +248,7 @@ describe('Admin-managed passwords and password change (e2e)', () => {
           perms,
           mustChangePassword: true,
           pendingEvaluation: false,
+          waitingList: false,
           exp: Math.floor(Date.now() / 1000) + 60,
         },
         app.get(ConfigService).getOrThrow<string>('JWT_ACCESS_SECRET'),

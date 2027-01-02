@@ -18,6 +18,8 @@ export interface AuthenticatedRequest extends Request {
     permissions: string[];
     /** An evaluation must be written first (US-42); see PermissionsGuard. */
     pendingEvaluation: boolean;
+    /** The account is on the waiting list (SCRUM-89); see PermissionsGuard. */
+    waitingList: boolean;
   };
 }
 
@@ -64,6 +66,7 @@ export class JwtAuthGuard implements CanActivate {
       sessionId: payload.sid,
       permissions: payload.perms,
       pendingEvaluation: payload.pendingEvaluation,
+      waitingList: payload.waitingList,
     };
     return true;
   }

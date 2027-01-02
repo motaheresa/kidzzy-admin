@@ -1,6 +1,7 @@
-import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { InstructorStatus } from '@kidzzy/shared';
 import { PageQueryDto } from '../../../common/pagination/page-query.dto';
-import { ToBoolean, Trim } from '../../../common/validation/transforms';
+import { Trim } from '../../../common/validation/transforms';
 
 /** GET /instructors query (openapi.yaml: listInstructors). */
 export class ListInstructorsQueryDto extends PageQueryDto {
@@ -11,8 +12,8 @@ export class ListInstructorsQueryDto extends PageQueryDto {
   @MaxLength(100)
   search?: string;
 
+  /** One of the three statuses (SCRUM-89); none means every instructor. */
   @IsOptional()
-  @ToBoolean()
-  @IsBoolean()
-  isActive?: boolean;
+  @IsIn(Object.values(InstructorStatus))
+  status?: InstructorStatus;
 }

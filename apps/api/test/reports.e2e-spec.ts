@@ -935,7 +935,7 @@ describe('Reports (e2e)', () => {
       expect(rowOf(body, s.anaId)?.expected).toBe('2700.00');
       expect(rowOf(body, s.omarId)?.expected).toBe('2300.00');
       expect(rowOf(body, zedId)).toMatchObject({
-        isActive: false,
+        status: 'inactive',
         held: 0,
         expected: '1800.00',
         due: { count: 1, total: '1100.00' },
@@ -945,6 +945,21 @@ describe('Reports (e2e)', () => {
       const finance = await report(s.adminToken, '2026-11-01', '2026-11-30');
       expect(body.kpis.expectedOutflow).toBe(finance.expected.out);
       expect(body.kpis.due).toEqual(finance.outstanding.instructors);
+    });
+
+    it('lists a waiting instructor with status waiting, not counted as active (SCRUM-89)', async () => {
+      const s = await setup('instructors-waiting');
+      const reaId = await createUser(prisma, s.academyId, {
+        name: 'rea',
+        email: mail('rea', 'instructors-waiting'),
+        password,
+        role: SystemRole.Instructor,
+      });
+      await prisma.unscoped.user.update({ where: { id: reaId }, data: { onWaitingList: true } });
+      const body = await rowsOf(s.adminToken, '2026-11-01', '2026-11-30');
+      expect(rowOf(body, reaId)).toMatchObject({ status: 'waiting', held: 0 });
+      expect(rowOf(body, s.anaId)).toMatchObject({ status: 'active' });
+      expect(body.kpis.activeInstructors).toBe(body.rows.length - 1);
     });
 
     it('lists an inactive instructor with nothing owed only when they held, cancelled or were paid in the period', async () => {
@@ -962,7 +977,7 @@ describe('Reports (e2e)', () => {
       const g = await group(s, 'G');
       await held(s, g.id, '2026-11-03', zedId, 45);
       const after = await rowsOf(s.adminToken, '2026-11-01', '2026-11-30');
-      expect(rowOf(after, zedId)).toMatchObject({ isActive: false, held: 1, actualMinutes: 45 });
+      expect(rowOf(after, zedId)).toMatchObject({ status: 'inactive', held: 1, actualMinutes: 45 });
       expect(after.kpis.activeInstructors).toBe(2);
       // Another period has nothing of theirs.
       const december = await rowsOf(s.adminToken, '2026-12-01', '2026-12-31');

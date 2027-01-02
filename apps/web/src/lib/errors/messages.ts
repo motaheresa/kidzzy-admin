@@ -55,6 +55,9 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   ACTUAL_TIME_INVALID: 'وقت الخلاص لازم يكون بعد وقت البداية، ومينفعش يكون في المستقبل',
   REPORT_PERIOD_TOO_LONG: 'الفترة طويلة. اختار فترة أقصاها 366 يوم',
   EVALUATION_REQUIRED: 'لازم تكتب التقييم المطلوب الأول',
+  // The app also opens the waiting screen (SessionGate, SCRUM-89).
+  ACCOUNT_WAITING: 'حسابك في قايمة الانتظار لحد ما الأدمن يفعله',
+  INSTRUCTOR_HAS_GROUPS: 'المدرس لسه بيدرّس جروبات شغالة. انقل جروباته لمدرس تاني الأول',
   EVALUATION_PENDING: 'فيه طلب تقييم للطالب ده لسه مستني',
   EVALUATION_NOT_PENDING: 'الطلب ده اتقفل خلاص (اتكتب أو اتلغى)',
   ANNOUNCEMENT_NO_RECIPIENTS: 'مفيش ولا حد نشط في الاختيار ده، فمش هيتبعت لحد',

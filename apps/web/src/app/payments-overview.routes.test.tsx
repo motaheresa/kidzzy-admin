@@ -23,6 +23,7 @@ const admin: Me = {
     'groups.read:any',
   ],
   pendingEvaluations: 0,
+  status: 'active',
   academy: { id: 'a1', name: 'KidzzyCoders', timezone: 'Africa/Cairo' },
 };
 const instructorUser: Me = {
@@ -375,7 +376,7 @@ describe('an instructor’s payments next to their cycles (US-25)', () => {
           name: 'Ana',
           email: 'ana@test.local',
           phone: null,
-          isActive: true,
+          status: 'active',
           createdAt: '2026-10-16T08:30:00.000Z',
           groups: [],
         }),

@@ -33,6 +33,7 @@ const admin: Me = {
     'groups.read:any',
   ],
   pendingEvaluations: 0,
+  status: 'active',
   academy: { id: 'a1', name: 'KidzzyCoders', timezone: 'Africa/Cairo' },
 };
 const instructorUser: Me = {
@@ -102,7 +103,7 @@ const instructorsReport: InstructorsReport = {
     {
       instructorId: 'ana-id',
       name: 'Ana',
-      isActive: true,
+      status: 'active',
       activeGroups: 2,
       held: 8,
       cancelled: 1,
@@ -116,7 +117,7 @@ const instructorsReport: InstructorsReport = {
     {
       instructorId: 'omar-id',
       name: 'Omar',
-      isActive: true,
+      status: 'active',
       activeGroups: 1,
       held: 4,
       cancelled: 0,
@@ -130,7 +131,7 @@ const instructorsReport: InstructorsReport = {
     {
       instructorId: 'zed-id',
       name: 'Zed',
-      isActive: false,
+      status: 'inactive',
       activeGroups: 0,
       held: 0,
       cancelled: 2,
@@ -910,6 +911,20 @@ describe('the instructors report', () => {
       'aria-sort',
       'descending',
     );
+  });
+
+  it('marks a waiting instructor (SCRUM-89)', async () => {
+    api(admin);
+    instructorsReportResponse = () =>
+      json(200, {
+        ...instructorsReport,
+        rows: instructorsReport.rows.map((row) =>
+          row.name === 'Omar' ? { ...row, status: 'waiting' } : row,
+        ),
+      });
+    renderAt(`/reports/instructors${PERIOD}`);
+    expect(within(await rowOf('Omar')).getByText('في الانتظار')).toBeInTheDocument();
+    expect(within(await rowOf('Ana')).queryByText('في الانتظار')).not.toBeInTheDocument();
   });
 
   it('marks an inactive instructor and says how many held sessions have no actual time', async () => {

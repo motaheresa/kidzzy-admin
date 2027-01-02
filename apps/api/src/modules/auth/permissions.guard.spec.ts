@@ -1,5 +1,11 @@
 import type { ExecutionContext } from '@nestjs/common';
-import { AllowedDuringEvaluation, Public, RequirePermission, SignedIn } from './access.decorators';
+import {
+  AllowedDuringEvaluation,
+  AllowedWhileWaiting,
+  Public,
+  RequirePermission,
+  SignedIn,
+} from './access.decorators';
 import { PermissionsGuard } from './permissions.guard';
 
 // Decorated handlers to run the guard against, as Nest would.
@@ -11,6 +17,7 @@ class Routes {
   @Public() @SignedIn() twice() {}
   @RequirePermission('account.change_password') @AllowedDuringEvaluation() changePassword() {}
   @RequirePermission('evaluations.write') @AllowedDuringEvaluation() submitEvaluation() {}
+  @SignedIn() @AllowedDuringEvaluation() @AllowedWhileWaiting() me() {}
 }
 
 @RequirePermission('payments.read')
@@ -22,7 +29,12 @@ class ClassLevel {
 function contextFor(
   controller: new () => object,
   method: string,
-  auth?: { permissions: string[]; pendingEvaluation?: boolean; mustChangePassword?: boolean },
+  auth?: {
+    permissions: string[];
+    pendingEvaluation?: boolean;
+    waitingList?: boolean;
+    mustChangePassword?: boolean;
+  },
 ): ExecutionContext {
   const handler = (controller.prototype as Record<string, () => void>)[method];
   return {
@@ -53,6 +65,34 @@ const codeOf = (fn: () => unknown) => {
 describe('PermissionsGuard', () => {
   const guard = new PermissionsGuard();
   const signedIn = (permissions: string[] = []) => ({ permissions, pendingEvaluation: false });
+
+  describe('while the account is on the waiting list (SCRUM-89)', () => {
+    const waiting = (permissions: string[] = []) => ({ permissions, waitingList: true });
+
+    it.each([
+      ['a permission route the user holds', 'readGroups', ['groups.read:any']],
+      ['a signed-in route', 'signedIn', []],
+      ['an evaluation route', 'submitEvaluation', ['evaluations.write:own']],
+    ])('refuses %s with ACCOUNT_WAITING (403)', (_label, method, permissions) => {
+      const run = () => guard.canActivate(contextFor(Routes, method, waiting(permissions)));
+      expect(status(run)).toBe(403);
+      expect(codeOf(run)).toBe('ACCOUNT_WAITING');
+    });
+
+    it('lets an @AllowedWhileWaiting() route and a public route through', () => {
+      expect(status(() => guard.canActivate(contextFor(Routes, 'me', waiting())))).toBe('allowed');
+      expect(status(() => guard.canActivate(contextFor(Routes, 'open', waiting())))).toBe(
+        'allowed',
+      );
+    });
+
+    it('comes before the evaluation gate', () => {
+      const both = { permissions: ['groups.read:any'], waitingList: true, pendingEvaluation: true };
+      expect(codeOf(() => guard.canActivate(contextFor(Routes, 'readGroups', both)))).toBe(
+        'ACCOUNT_WAITING',
+      );
+    });
+  });
 
   describe('while an evaluation must be written (US-42)', () => {
     const pending = (permissions: string[] = []) => ({ permissions, pendingEvaluation: true });

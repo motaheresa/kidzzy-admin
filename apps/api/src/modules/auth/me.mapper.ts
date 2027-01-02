@@ -1,5 +1,6 @@
 import type { Me } from '@kidzzy/shared';
 import type { UserWithAccess } from '../users/user.repository';
+import { userStatus } from '../users/user-status';
 
 /**
  * Builds the Me response (openapi.yaml: Me) from a user row. Responses are always built by a
@@ -22,6 +23,8 @@ export function toMe(user: UserWithAccess, pendingEvaluations: number): Me {
     roles,
     permissions,
     pendingEvaluations,
+    // Only an active user gets here (findActiveWithAccess): active or waiting.
+    status: userStatus({ isActive: true, onWaitingList: user.onWaitingList }),
     academy: { id: user.academy.id, name: user.academy.name, timezone: user.academy.timezone },
   };
 }

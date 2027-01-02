@@ -15,6 +15,7 @@ const meWith = (permissions: string[]): Me => ({
   roles: ['Instructor'],
   permissions,
   pendingEvaluations: 0,
+  status: 'active',
   academy: { id: 'a1', name: 'KidzzyCoders', timezone: 'Africa/Cairo' },
 });
 

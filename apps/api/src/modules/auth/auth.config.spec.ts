@@ -7,6 +7,7 @@ describe('isAccessTokenPayload', () => {
     sid: 's1',
     perms: ['groups.read:own'],
     pendingEvaluation: false,
+    waitingList: false,
   };
 
   it('accepts the shape the app issues', () => {
@@ -25,6 +26,8 @@ describe('isAccessTokenPayload', () => {
       { ...valid, pendingEvaluation: undefined },
     ],
     ['pendingEvaluation as a string', { ...valid, pendingEvaluation: 'true' }],
+    ['no waitingList (a token issued before SCRUM-89)', { ...valid, waitingList: undefined }],
+    ['waitingList as a string', { ...valid, waitingList: 'false' }],
     ['no perms', { ...valid, perms: undefined }],
     ['a perms entry that is not a string', { ...valid, perms: [1] }],
     ['no sid', { ...valid, sid: undefined }],
