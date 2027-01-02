@@ -22,6 +22,10 @@ const ACTION_LABELS: Record<string, string> = {
   'material_link.changed': 'تعديل لينك مواد',
   'material_link.deleted': 'مسح لينك مواد',
   'material_link.reordered': 'ترتيب لينكات المواد',
+  'session.meet_code_changed': 'تعديل لينك الميت',
+  'session_evaluation.linked': 'ربط تقييم بحصة',
+  'integration_key.created': 'عمل مفتاح ربط',
+  'integration_key.revoked': 'الغاء مفتاح ربط',
 };
 
 export function actionLabel(action: string): string {
@@ -37,6 +41,8 @@ export const ENTITY_TYPES: { value: string; label: string }[] = [
   { value: 'reminder_rules', label: 'قاعدة تذكير' },
   { value: 'announcements', label: 'اعلان' },
   { value: 'material_links', label: 'لينك مواد' },
+  { value: 'session_evaluations', label: 'تقييم حصة' },
+  { value: 'integration_keys', label: 'مفتاح ربط' },
 ];
 
 export function entityTypeLabel(entityType: string): string {
@@ -93,6 +99,10 @@ const FIELD_LABELS: Record<string, string> = {
   recipientCount: 'عدد المستلمين',
   url: 'اللينك',
   ids: 'الترتيب',
+  meetCode: 'كود الميت',
+  sessionId: 'الحصة',
+  prefix: 'أول المفتاح',
+  name: 'الاسم',
 };
 
 export function fieldLabel(key: string): string {

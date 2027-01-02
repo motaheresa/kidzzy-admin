@@ -35,6 +35,7 @@ export const SESSION_SELECT = {
   topic: true,
   actualStartedAt: true,
   actualEndedAt: true,
+  meetCode: true,
   group: { select: { id: true, name: true, instructorId: true } },
 } as const satisfies Prisma.SessionSelect;
 
@@ -332,6 +333,7 @@ export class SessionRepository {
     sessionNumber: number,
     topic: string,
     actual: { startedAt: Date; endedAt: Date },
+    meetCode: string | null,
     changedById: string,
     changedAt: Date,
   ): Promise<void> {
@@ -341,6 +343,7 @@ export class SessionRepository {
         status: 'held',
         sessionNumber,
         topic,
+        meetCode,
         actualStartedAt: actual.startedAt,
         actualEndedAt: actual.endedAt,
         statusChangedById: changedById,
@@ -353,8 +356,8 @@ export class SessionRepository {
   /**
    * Takes a Held session back to Scheduled (US-17): no number, and who changed the status. The
    * number is freed in this same UPDATE, because a check ties a number to the Held status. The
-   * topic and the actual start and end go too: they described a session the system now treats as
-   * not held.
+   * topic, the actual start and end and the Meet code go too: they described a session the system
+   * now treats as not held.
    */
   async markScheduled(id: string, changedById: string, changedAt: Date): Promise<void> {
     await this.txHost.tx.session.update({
@@ -365,6 +368,7 @@ export class SessionRepository {
         topic: null,
         actualStartedAt: null,
         actualEndedAt: null,
+        meetCode: null,
         statusChangedById: changedById,
         statusChangedByAcademyId: this.tenant.requireAcademyId(),
         statusChangedAt: changedAt,
@@ -423,6 +427,11 @@ export class SessionRepository {
   /** Corrects what was taught in a Held session (SCRUM-79). The caller has checked the status. */
   async setTopic(id: string, topic: string): Promise<void> {
     await this.txHost.tx.session.update({ where: { id }, data: { topic } });
+  }
+
+  /** Sets or corrects the Meet code of a Held session (SCRUM-90). The caller checked the status. */
+  async setMeetCode(id: string, meetCode: string): Promise<void> {
+    await this.txHost.tx.session.update({ where: { id }, data: { meetCode } });
   }
 
   /** Corrects when a Held session really started and ended (SCRUM-80). The caller checked the status. */

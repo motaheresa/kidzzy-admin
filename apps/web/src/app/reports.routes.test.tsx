@@ -233,6 +233,7 @@ const reportSession = (id: string, over: Partial<Session> = {}): Session => ({
   actualStartedAt: '2026-11-03T15:00:00.000Z',
   actualEndedAt: '2026-11-03T16:05:00.000Z',
   actualDurationMin: 65,
+  meetCode: null,
   ...over,
 });
 

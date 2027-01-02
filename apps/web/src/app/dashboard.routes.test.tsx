@@ -50,6 +50,7 @@ const dashboard: Dashboard = {
       actualStartedAt: null,
       actualEndedAt: null,
       actualDurationMin: null,
+      meetCode: null,
     },
   ],
   recentHeld: [

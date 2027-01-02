@@ -45,6 +45,7 @@ export { DetailList } from './molecules/DetailList';
 export { EmptyState } from './molecules/EmptyState';
 export { FormField } from './molecules/FormField';
 export { FullScreenMessage } from './molecules/FullScreenMessage';
+export { Markdown } from './molecules/Markdown';
 export { PageHeader } from './molecules/PageHeader';
 export { PageSizeSelect } from './molecules/PageSizeSelect';
 export { Pagination } from './molecules/Pagination';

@@ -2,6 +2,7 @@ import type { ExecutionContext } from '@nestjs/common';
 import {
   AllowedDuringEvaluation,
   AllowedWhileWaiting,
+  IntegrationKey,
   Public,
   RequirePermission,
   SignedIn,
@@ -18,6 +19,8 @@ class Routes {
   @RequirePermission('account.change_password') @AllowedDuringEvaluation() changePassword() {}
   @RequirePermission('evaluations.write') @AllowedDuringEvaluation() submitEvaluation() {}
   @SignedIn() @AllowedDuringEvaluation() @AllowedWhileWaiting() me() {}
+  @IntegrationKey() intake() {}
+  @IntegrationKey() @Public() keyAndPublic() {}
 }
 
 @RequirePermission('payments.read')
@@ -148,6 +151,26 @@ describe('PermissionsGuard', () => {
     expect(status(() => guard.canActivate(contextFor(Routes, 'readGroups', flagged)))).toBe(
       'allowed',
     );
+  });
+
+  describe('an @IntegrationKey() route (SCRUM-90)', () => {
+    const withKey = (integration?: object) =>
+      ({
+        getHandler: () => (Routes.prototype as unknown as Record<string, () => void>).intake,
+        getClass: () => Routes,
+        switchToHttp: () => ({ getRequest: () => (integration ? { integration } : {}) }),
+      }) as unknown as ExecutionContext;
+
+    it('passes once IntegrationKeyGuard attached the key, and is 401 without it', () => {
+      expect(status(() => guard.canActivate(withKey({ keyId: 'k', academyId: 'a' })))).toBe(
+        'allowed',
+      );
+      expect(status(() => guard.canActivate(withKey()))).toBe(401);
+    });
+
+    it('counts as one rule: with another one the route is refused', () => {
+      expect(status(() => guard.canActivate(contextFor(Routes, 'keyAndPublic')))).toBe(403);
+    });
   });
 
   it('lets anyone through a @Public() route, even without a login', () => {

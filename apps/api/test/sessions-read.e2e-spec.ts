@@ -164,6 +164,7 @@ describe('Reading sessions (e2e)', () => {
       actualStartedAt: null,
       actualEndedAt: null,
       actualDurationMin: null,
+      meetCode: null,
     });
   }
 
@@ -186,6 +187,7 @@ describe('Reading sessions (e2e)', () => {
         'instructorId',
         'instructorName',
         'isMakeup',
+        'meetCode',
         'scheduledAt',
         'sessionNumber',
         'status',

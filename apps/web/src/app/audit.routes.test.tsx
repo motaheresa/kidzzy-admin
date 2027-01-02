@@ -291,6 +291,7 @@ describe('the history links', () => {
     actualStartedAt: null,
     actualEndedAt: null,
     actualDurationMin: null,
+    meetCode: null,
   };
   const student = {
     id: 'student-9',

@@ -57,7 +57,7 @@ export class AuthController {
 
   @Public()
   @UseGuards(ThrottlerGuard) // 5 attempts per minute per IP (API Design V1), then 429
-  @SkipThrottle({ password: true }) // only the 'login' throttler counts here
+  @SkipThrottle({ password: true, integration: true }) // only the 'login' throttler counts here
   @Post('login')
   @HttpCode(HttpStatus.OK)
   async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response): Promise<Me> {
@@ -98,7 +98,7 @@ export class AuthController {
   @RequirePermission('account.change_password')
   @AllowedDuringEvaluation()
   @UseGuards(UserThrottlerGuard)
-  @SkipThrottle({ login: true }) // only the 'password' throttler counts here
+  @SkipThrottle({ login: true, integration: true }) // only the 'password' throttler counts here
   @Post('change-password')
   @HttpCode(HttpStatus.NO_CONTENT)
   async changePassword(

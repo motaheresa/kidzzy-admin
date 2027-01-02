@@ -47,6 +47,12 @@ tags:
     description: Reports workspace and finance report (E8)
   - name: Evaluations
     description: Required student evaluations and the academy settings (US-42)
+  - name: Session evaluations
+    description: >-
+      Session evaluations sent by the nightly task and matched to Held sessions by their Google Meet code (SCRUM-90).
+      Admin only in this version; delivery to the instructor is SCRUM-91.
+  - name: Integration keys
+    description: Keys the nightly task authenticates with (SCRUM-90, ADR-0019)
 paths:
   /auth/login:
     post:
@@ -2556,6 +2562,276 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /integration-keys:
+    get:
+      tags:
+        - Integration keys
+      summary: List the integration keys
+      description: Never the key itself, which is shown once on create.
+      operationId: listIntegrationKeys
+      x-permission: integrations.manage
+      x-story: SCRUM-90
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/IntegrationKey'
+                additionalProperties: false
+                required:
+                  - data
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+        - Integration keys
+      summary: Create an integration key
+      description: >-
+        The key is returned in this response only; only its SHA-256 is stored (ADR-0019). Audited as
+        integration_key.created, without the key.
+      operationId: createIntegrationKey
+      x-permission: integrations.manage
+      x-story: SCRUM-90
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IntegrationKeyCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntegrationKeyCreated'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /integration-keys/{id}/revoke:
+    post:
+      tags:
+        - Integration keys
+      summary: Revoke an integration key
+      description: >-
+        The key is refused (401) from the next request. Idempotent: revoking again keeps the first time. Audited as
+        integration_key.revoked.
+      operationId: revokeIntegrationKey
+      x-permission: integrations.manage
+      x-story: SCRUM-90
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntegrationKey'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /integrations/session-evaluations:
+    post:
+      tags:
+        - Session evaluations
+      summary: Receive a session evaluation from the nightly task
+      description: >-
+        Authenticated by an integration key (Authorization: Bearer), the only route a key reaches; a missing, unknown or
+        revoked key is 401. The key's academy is the tenant. The evaluation links to the newest Held session with that
+        meet code whose scheduled start is not after recordedAt plus 30 minutes (a recording often starts a little
+        before the scheduled time), and to that session's instructor; with none, it is unlinked.
+        The same meetCode and recordedAt again answers 200 with the stored evaluation unchanged; a new one answers 201.
+        Nobody is notified. 60 requests a minute per key, then 429.
+      operationId: receiveSessionEvaluation
+      x-permission: integration key
+      x-story: SCRUM-90
+      security:
+        - integrationKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionEvaluationIntake'
+      responses:
+        '200':
+          description: The same recording was already stored; it is returned unchanged
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionEvaluation'
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionEvaluation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /session-evaluations:
+    get:
+      tags:
+        - Session evaluations
+      summary: List session evaluations
+      description: >-
+        Newest recording first. Scope any only in this version (an instructor gets 403); an instructor's delivered
+        copies come with SCRUM-91.
+      operationId: listSessionEvaluations
+      x-permission: session_evaluations.read
+      x-story: SCRUM-90
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - name: instructorId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: groupId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: sessionId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          required: false
+          description: Academy-local date of the recording, included.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          description: Academy-local date of the recording, included.
+          schema:
+            type: string
+            format: date
+        - name: band
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/SessionEvaluationBand'
+        - name: linked
+          in: query
+          required: false
+          description: true for the linked ones, false for the unlinked ones.
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SessionEvaluationSummary'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+                additionalProperties: false
+                required:
+                  - data
+                  - meta
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /session-evaluations/{id}:
+    get:
+      tags:
+        - Session evaluations
+      summary: A session evaluation, with both reports and the criteria
+      operationId: getSessionEvaluation
+      x-permission: session_evaluations.read
+      x-story: SCRUM-90
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionEvaluation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /session-evaluations/{id}/link:
+    post:
+      tags:
+        - Session evaluations
+      summary: Link or relink an evaluation to a Held session by hand
+      description: >-
+        The session must be Held in this academy (404 when there is no such session, 409 SESSION_NOT_HELD otherwise).
+        The instructor becomes the session's instructor. A later Held session with the same code never moves a link
+        made here. Audited as session_evaluation.linked.
+      operationId: linkSessionEvaluation
+      x-permission: session_evaluations.manage
+      x-story: SCRUM-90
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionEvaluationLink'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionEvaluation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /material-links:
     get:
       tags:
@@ -3403,6 +3679,12 @@ components:
       in: cookie
       name: access_token
       description: httpOnly JWT access cookie set by /auth/login
+    integrationKey:
+      type: http
+      scheme: bearer
+      description: >-
+        An integration key (SCRUM-90, ADR-0019) in Authorization: Bearer. It reaches only POST
+        /integrations/session-evaluations (x-permission: integration key).
   parameters:
     id:
       name: id
@@ -4329,6 +4611,14 @@ components:
           description: >
             The minutes between the actual start and end. Computed on read from the two instants and never
             stored, so a correction cannot leave it out of step. Null when the times are.
+        meetCode:
+          anyOf:
+            - type: string
+              pattern: '^[a-z]{3}-[a-z]{4}-[a-z]{3}$'
+            - type: 'null'
+          description: >-
+            The Google Meet code of the meeting, from the Meet link sent when it was marked Held (SCRUM-90). Null until
+            then, when the admin left it out, and after an undo.
       additionalProperties: false
       required:
         - id
@@ -4460,6 +4750,15 @@ components:
             Every student of the session exactly once, or an empty list when the session has no students.
           items:
             $ref: '#/components/schemas/AttendanceRecord'
+        meetLink:
+          type: string
+          maxLength: 200
+          example: https://meet.google.com/abc-defg-hij
+          description: >-
+            The Google Meet link of the meeting (SCRUM-90): https://meet.google.com/abc-defg-hij, with an optional query
+            string. Required when the caller's scope for sessions.update is own (an instructor), optional for any (the
+            admin); missing or not a Meet link is 422 VALIDATION_FAILED on meetLink. Only its code is stored, and the
+            session evaluations of that code link to the session.
       additionalProperties: false
       required:
         - topic
@@ -4482,6 +4781,12 @@ components:
           type: string
           pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
           description: Local "HH:mm". Sent together with startedAt.
+        meetLink:
+          type: string
+          maxLength: 200
+          description: >-
+            Sets or corrects the Google Meet link of a Held session (SCRUM-90); not a Meet link is 422. The session
+            evaluations of the new code link to the session.
       additionalProperties: false
       minProperties: 1
     AttendanceRecord:
@@ -5217,6 +5522,232 @@ components:
         - id
         - name
         - roles
+    SessionEvaluationBand:
+      type: string
+      enum:
+        - excellent
+        - good
+        - needs_follow_up
+        - needs_review
+    SessionEvaluationCriterion:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        weight:
+          type: number
+          minimum: 0
+          maximum: 100
+        score:
+          type: integer
+          minimum: 0
+          maximum: 10
+      additionalProperties: false
+      required:
+        - name
+        - weight
+        - score
+    SessionEvaluationIntake:
+      type: object
+      properties:
+        meetCode:
+          type: string
+          pattern: '^[a-z]{3}-[a-z]{4}-[a-z]{3}$'
+        recordedAt:
+          type: string
+          format: date-time
+          description: ISO 8601 with its offset (Z or ±hh:mm); without one it is 400.
+        score:
+          type: integer
+          minimum: 0
+          maximum: 100
+        band:
+          $ref: '#/components/schemas/SessionEvaluationBand'
+        criteria:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/SessionEvaluationCriterion'
+        adminReport:
+          type: string
+          minLength: 1
+          maxLength: 100000
+          description: Markdown, for the admin only. The web renders it without raw HTML.
+        instructorReport:
+          type: string
+          minLength: 1
+          maxLength: 20000
+          description: Markdown, the copy meant for the instructor (delivered in SCRUM-91).
+        recordingUrl:
+          type: string
+          format: uri
+          pattern: '^https://'
+          maxLength: 2048
+      additionalProperties: false
+      required:
+        - meetCode
+        - recordedAt
+        - score
+        - band
+        - criteria
+        - adminReport
+        - instructorReport
+    SessionEvaluationSessionRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        scheduledAt:
+          type: string
+          format: date-time
+        sessionNumber:
+          anyOf:
+            - type: integer
+            - type: 'null'
+        group:
+          $ref: '#/components/schemas/GroupRef'
+      additionalProperties: false
+      required:
+        - id
+        - scheduledAt
+        - sessionNumber
+        - group
+    SessionEvaluationSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        meetCode:
+          type: string
+        recordedAt:
+          type: string
+          format: date-time
+        score:
+          type: integer
+        band:
+          $ref: '#/components/schemas/SessionEvaluationBand'
+        session:
+          anyOf:
+            - $ref: '#/components/schemas/SessionEvaluationSessionRef'
+            - type: 'null'
+          description: Null while unlinked.
+        instructor:
+          anyOf:
+            - $ref: '#/components/schemas/GroupRef'
+            - type: 'null'
+          description: The instructor on the linked session (not the group's current one); null while unlinked.
+        linkedManually:
+          type: boolean
+          description: The admin linked it by hand; a later Held session never moves it.
+      additionalProperties: false
+      required:
+        - id
+        - meetCode
+        - recordedAt
+        - score
+        - band
+        - session
+        - instructor
+        - linkedManually
+    SessionEvaluation:
+      allOf:
+        - $ref: '#/components/schemas/SessionEvaluationSummary'
+        - type: object
+          properties:
+            criteria:
+              type: array
+              items:
+                $ref: '#/components/schemas/SessionEvaluationCriterion'
+            adminReport:
+              type: string
+            instructorReport:
+              type: string
+            recordingUrl:
+              anyOf:
+                - type: string
+                - type: 'null'
+            linkedAt:
+              anyOf:
+                - type: string
+                  format: date-time
+                - type: 'null'
+            createdAt:
+              type: string
+              format: date-time
+          required:
+            - criteria
+            - adminReport
+            - instructorReport
+            - recordingUrl
+            - linkedAt
+            - createdAt
+    SessionEvaluationLink:
+      type: object
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+      additionalProperties: false
+      required:
+        - sessionId
+    IntegrationKey:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        prefix:
+          type: string
+          description: The start of the key, to recognise it by.
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          anyOf:
+            - type: string
+              format: date-time
+            - type: 'null'
+        revokedAt:
+          anyOf:
+            - type: string
+              format: date-time
+            - type: 'null'
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - prefix
+        - createdAt
+        - lastUsedAt
+        - revokedAt
+    IntegrationKeyCreate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Trimmed
+      additionalProperties: false
+      required:
+        - name
+    IntegrationKeyCreated:
+      allOf:
+        - $ref: '#/components/schemas/IntegrationKey'
+        - type: object
+          properties:
+            key:
+              type: string
+              description: The key, shown this once; only its SHA-256 is stored.
+          required:
+            - key
     MaterialLink:
       type: object
       properties:

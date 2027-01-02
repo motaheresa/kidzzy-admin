@@ -32,3 +32,11 @@
 @utility numeric {
   font-variant-numeric: tabular-nums;
 }
+
+/* Printing a screen ("طباعة او PDF", SCRUM-90) gives only its content: the app frame and the
+   buttons marked data-print="hide" are left out. */
+@media print {
+  [data-print='hide'] {
+    display: none !important;
+  }
+}

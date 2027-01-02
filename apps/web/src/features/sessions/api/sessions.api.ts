@@ -41,6 +41,11 @@ export function updateSessionTopic(id: string, topic: string): Promise<Session> 
   return http.patch<Session>(path(id), { topic });
 }
 
+/** PATCH /sessions/{id}: sets or corrects the Google Meet link of a Held session (SCRUM-90). */
+export function updateSessionMeetLink(id: string, meetLink: string): Promise<Session> {
+  return http.patch<Session>(path(id), { meetLink });
+}
+
 /** PATCH /sessions/{id}: corrects when a Held session really started and ended ("HH:mm"). */
 export function updateSessionTimes(
   id: string,

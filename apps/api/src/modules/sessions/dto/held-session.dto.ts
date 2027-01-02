@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsNotEmpty,
+  IsOptional,
   IsString,
   Matches,
   MaxLength,
@@ -18,6 +19,7 @@ import {
 } from '../../attendance/dto/save-attendance.dto';
 
 export const MAX_TOPIC = 300;
+export const MAX_MEET_LINK = 200;
 
 /**
  * POST /sessions/{id}/held body (openapi.yaml: HeldRequest). The topic is what was taught; the
@@ -50,4 +52,14 @@ export class HeldSessionDto {
   @ValidateNested({ each: true })
   @Type(() => AttendanceRecordDto)
   attendance!: AttendanceRecordDto[];
+
+  /**
+   * The Google Meet link of the meeting (SCRUM-90). Required for scope own and a Meet link; both are
+   * the service's rules (422 on the field). Only its code is stored.
+   */
+  @IsOptional()
+  @Trim()
+  @IsString()
+  @MaxLength(MAX_MEET_LINK)
+  meetLink?: string;
 }

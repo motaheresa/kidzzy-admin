@@ -10,6 +10,8 @@ import { AccessContext } from './access-context';
 import { ACCESS_TOKEN_TTL_SECONDS } from './auth.config';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { IntegrationKeysModule } from '../integration-keys/integration-keys.module';
+import { INTEGRATION_RATE_LIMIT, IntegrationKeyGuard } from './integration-key.guard';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { PasswordService } from './password.service';
 import { PermissionsGuard } from './permissions.guard';
@@ -23,6 +25,7 @@ import { RefreshTokenRepository } from './refresh-token.repository';
 @Module({
   imports: [
     UsersModule,
+    IntegrationKeysModule,
     EvaluationsDataModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
@@ -34,8 +37,9 @@ import { RefreshTokenRepository } from './refresh-token.repository';
         verifyOptions: { algorithms: ['HS256'] },
       }),
     }),
-    // Counts attempts in memory; one API instance in V1 (ADR-0007). Two named throttlers, each
-    // route skipping the other's: 'login' per client IP, 'password' (change-password) per user.
+    // Counts attempts in memory; one API instance in V1 (ADR-0007). Three named throttlers, each
+    // route skipping the others: 'login' per client IP, 'password' (change-password) per user, and
+    // 'integration' (the evaluation intake, SCRUM-90) per integration key.
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => [
@@ -43,6 +47,8 @@ import { RefreshTokenRepository } from './refresh-token.repository';
         { name: 'login', ttl: 60_000, limit: config.getOrThrow<number>('LOGIN_RATE_LIMIT') },
         // Guessing the current password is the same attack as guessing at login: same limit.
         { name: 'password', ttl: 60_000, limit: config.getOrThrow<number>('LOGIN_RATE_LIMIT') },
+        // A nightly batch of many sessions fits; a leaked key cannot flood the table.
+        { name: 'integration', ttl: 60_000, limit: INTEGRATION_RATE_LIMIT },
       ],
     }),
   ],
@@ -56,8 +62,10 @@ import { RefreshTokenRepository } from './refresh-token.repository';
     // this class wherever it is provided). Stateless, so a second instance is harmless.
     Clock,
     // Registered globally, in this order: JwtAuthGuard authenticates (every route needs a login
-    // unless it is @Public()), then PermissionsGuard enforces the route's declared access rule.
+    // unless it is @Public() or @IntegrationKey()), IntegrationKeyGuard authenticates the key of an
+    // @IntegrationKey() route (SCRUM-90), then PermissionsGuard enforces the declared access rule.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: IntegrationKeyGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
   ],
   exports: [AuthService, PasswordService, AccessContext],

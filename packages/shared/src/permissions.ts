@@ -42,6 +42,10 @@ export const PERMISSIONS = {
   'evaluations.read:any': 'View student evaluations',
   'evaluations.manage:any': 'Request and cancel evaluations, and set the rule',
   'account.change_password:own': 'Change your own password',
+  'session_evaluations.read:any': 'View every session evaluation',
+  'session_evaluations.read:own': 'View the delivered evaluations of your own sessions',
+  'session_evaluations.manage:any': 'Link session evaluations to sessions',
+  'integrations.manage:any': 'Create and revoke integration keys',
 } as const;
 
 export type PermissionKey = keyof typeof PERMISSIONS;
@@ -81,5 +85,7 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<SystemRole, readonly PermissionKey[
     'payments.read:own',
     'materials.read:any',
     'evaluations.write:own',
+    // Unused until SCRUM-91: the delivered copies of their own sessions.
+    'session_evaluations.read:own',
   ],
 };

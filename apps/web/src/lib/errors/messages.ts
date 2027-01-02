@@ -129,6 +129,7 @@ export const FIELD_MESSAGES: Record<string, string> = {
   userIds: 'اختار من 1 لـ 200 شخص، وكلهم لسه نشطين',
   url: 'اكتب لينك كامل يبدأ بـ https:// او http:// (لحد 2048 حرف)',
   ids: 'قايمة اللينكات اتغيرت، فالترتيب ما اتحفظش. جرب تاني',
+  meetLink: 'حط لينك Google Meet كامل، زي https://meet.google.com/abc-defg-hij',
 };
 
 export const FIELD_FALLBACK = 'القيمة دي مش صحيحة';

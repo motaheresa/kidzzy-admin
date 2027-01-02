@@ -5,12 +5,14 @@ import type { PermissionAction } from '@kidzzy/shared';
 //   @Public()                      anyone, no login (login, refresh, health)
 //   @SignedIn()                    any signed-in user (/auth/me)
 //   @RequirePermission('x.y')      a signed-in user holding x.y:any or x.y:own
+//   @IntegrationKey()              a machine caller with an integration key (SCRUM-90, ADR-0019)
 // PermissionsGuard refuses a route that declares none or several, and
 // test/route-declarations.e2e-spec.ts fails CI before such a route ships.
 
 export const IS_PUBLIC_KEY = 'isPublic';
 export const SIGNED_IN_KEY = 'access:signedIn';
 export const PERMISSION_KEY = 'access:permission';
+export const INTEGRATION_KEY_KEY = 'access:integrationKey';
 
 /** Anyone may call this route, without a login. */
 export const Public = () => SetMetadata(IS_PUBLIC_KEY, true);
@@ -23,6 +25,22 @@ export const SignedIn = () => SetMetadata(SIGNED_IN_KEY, true);
  * x-permission of openapi.yaml. The service then asks AccessContext.scopeFor(action) which one.
  */
 export const RequirePermission = (action: PermissionAction) => SetMetadata(PERMISSION_KEY, action);
+
+/**
+ * A machine caller authenticated by an integration key in `Authorization: Bearer` (SCRUM-90): the
+ * nightly evaluation task. No user, no cookie, no permissions: IntegrationKeyGuard checks the key
+ * and sets the key's academy as the tenant. JwtAuthGuard skips these routes. Only the intake
+ * route has it, and test/route-declarations.e2e-spec.ts pins that.
+ */
+export const IntegrationKey = () => SetMetadata(INTEGRATION_KEY_KEY, true);
+
+/** True when the handler or its controller is marked @IntegrationKey(). */
+export function isIntegrationKeyRoute(
+  handler: DecoratedTarget,
+  controller: DecoratedTarget,
+): boolean {
+  return accessDeclarationsOf(handler, controller).some((d) => d.kind === 'integrationKey');
+}
 
 export const ALLOWED_WHILE_WAITING_KEY = 'access:allowedWhileWaiting';
 
@@ -57,7 +75,10 @@ export function isAllowedDuringEvaluation(handler: DecoratedTarget): boolean {
 }
 
 export type AccessDeclaration =
-  { kind: 'public' } | { kind: 'signedIn' } | { kind: 'permission'; action: PermissionAction };
+  | { kind: 'public' }
+  | { kind: 'signedIn' }
+  | { kind: 'permission'; action: PermissionAction }
+  | { kind: 'integrationKey' };
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
 type DecoratedTarget = Function;
@@ -68,6 +89,9 @@ function declarationsOn(target: DecoratedTarget): AccessDeclaration[] {
   if (Reflect.getMetadata(SIGNED_IN_KEY, target) === true) found.push({ kind: 'signedIn' });
   const action = Reflect.getMetadata(PERMISSION_KEY, target) as PermissionAction | undefined;
   if (action) found.push({ kind: 'permission', action });
+  if (Reflect.getMetadata(INTEGRATION_KEY_KEY, target) === true) {
+    found.push({ kind: 'integrationKey' });
+  }
   return found;
 }
 
