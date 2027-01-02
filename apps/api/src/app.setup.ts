@@ -19,6 +19,10 @@ export function configureApp(app: INestApplication): void {
   // Reads the httpOnly auth cookies into request.cookies.
   app.use(cookieParser());
 
+  // JSON bodies up to 600 KB (the default is 100 KB): a session evaluation carries an admin report
+  // of up to 100000 characters, and Arabic takes 2 bytes a character in UTF-8 (SCRUM-90).
+  (app as NestExpressApplication).useBodyParser('json', { limit: '600kb' });
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true, // strip properties that have no decorator in the DTO

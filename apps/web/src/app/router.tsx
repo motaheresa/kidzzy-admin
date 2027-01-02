@@ -2,6 +2,9 @@ import { createBrowserRouter, type RouteObject } from 'react-router';
 import { ChangePasswordPage } from '@/pages/ChangePasswordPage';
 import { EvaluationPage } from '@/pages/EvaluationPage';
 import { EvaluationSettingsPage } from '@/pages/settings/EvaluationSettingsPage';
+import { IntegrationKeysPage } from '@/pages/settings/IntegrationKeysPage';
+import { SessionEvaluationPage } from '@/pages/session-evaluations/SessionEvaluationPage';
+import { SessionEvaluationsPage } from '@/pages/session-evaluations/SessionEvaluationsPage';
 import { EditGroupPage } from '@/pages/groups/EditGroupPage';
 import { EnrollStudentPage } from '@/pages/groups/EnrollStudentPage';
 import { GroupPage } from '@/pages/groups/GroupPage';
@@ -61,6 +64,8 @@ import { RequirePermission } from './RequirePermission';
  *       RequirePermission announcements.send (any) /announcements
  *       RequirePermission reminders.manage (any) /reminder-rules
  *       RequirePermission evaluations.manage (any) /settings/evaluations
+ *       RequirePermission session_evaluations.read (any) /session-evaluations, /session-evaluations/:id
+ *       RequirePermission integrations.manage (any) /settings/integration-keys
  *       RequirePermission instructors.read     /instructors, /instructors/:id
  *       RequirePermission instructors.manage   /instructors/new, /instructors/:id/edit
  *     SessionGateLayout  (same sign-in rules, no app shell)
@@ -184,6 +189,18 @@ export const routes: RouteObject[] = [
           {
             element: <RequirePermission permission="evaluations.manage" scope="any" />,
             children: [{ path: '/settings/evaluations', element: <EvaluationSettingsPage /> }],
+          },
+          // The nightly session evaluations and the keys the task sends them with (SCRUM-90).
+          {
+            element: <RequirePermission permission="session_evaluations.read" scope="any" />,
+            children: [
+              { path: '/session-evaluations', element: <SessionEvaluationsPage /> },
+              { path: '/session-evaluations/:id', element: <SessionEvaluationPage /> },
+            ],
+          },
+          {
+            element: <RequirePermission permission="integrations.manage" scope="any" />,
+            children: [{ path: '/settings/integration-keys', element: <IntegrationKeysPage /> }],
           },
           {
             element: <RequirePermission permission="instructors.manage" />,

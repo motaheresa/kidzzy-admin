@@ -59,6 +59,8 @@ model Academy {
   studentEvaluations StudentEvaluation[]
   announcements      Announcement[]
   materialLinks      MaterialLink[]
+  integrationKeys    IntegrationKey[]
+  sessionEvaluations SessionEvaluation[]
 
   @@map("academies")
 }
@@ -99,6 +101,7 @@ model User {
   evaluationsToWrite   StudentEvaluation[] @relation("EvaluationInstructor")
   evaluationsRequested StudentEvaluation[] @relation("EvaluationRequester")
   announcementsSent    Announcement[]      @relation("AnnouncementSender")
+  sessionEvaluations   SessionEvaluation[] @relation("SessionEvaluationInstructor")
 
   @@unique([academyId, email])
   @@unique([academyId, phone])
@@ -369,6 +372,9 @@ model Session {
   /// Cleared by an undo. The duration is computed from the two on read, never stored.
   actualStartedAt          DateTime?     @map("actual_started_at") @db.Timestamptz(3)
   actualEndedAt            DateTime?     @map("actual_ended_at") @db.Timestamptz(3)
+  /// The Google Meet code of the meeting (abc-defg-hij), written when it is marked Held (SCRUM-90):
+  /// the nightly evaluations are matched to sessions by it. Cleared by an undo.
+  meetCode                 String?       @map("meet_code")
   /// Who last changed the status, and when. The academy mirror is null exactly when the user is
   /// null, and otherwise equals academyId (optional composite foreign key; see the migration).
   statusChangedAt          DateTime?     @map("status_changed_at") @db.Timestamptz(3)
@@ -377,17 +383,18 @@ model Session {
   createdAt                DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt                DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  academy         Academy           @relation(fields: [academyId], references: [id], onDelete: Restrict)
-  group           Group             @relation(fields: [groupId, academyId], references: [id, academyId], onDelete: Restrict)
-  instructor      User              @relation("SessionInstructor", fields: [instructorId, academyId], references: [id, academyId], onDelete: Restrict)
-  statusChangedBy User?             @relation("SessionStatusChange", fields: [statusChangedById, statusChangedByAcademyId], references: [id, academyId], onDelete: Restrict)
-  slot            ScheduleSlot?     @relation(fields: [slotId, slotAcademyId], references: [id, academyId], onDelete: Restrict)
-  compensates     Session?          @relation("SessionCompensation", fields: [compensatesSessionId, compensatesAcademyId], references: [id, academyId], onDelete: Restrict)
-  makeups         Session[]         @relation("SessionCompensation")
+  academy         Academy             @relation(fields: [academyId], references: [id], onDelete: Restrict)
+  group           Group               @relation(fields: [groupId, academyId], references: [id, academyId], onDelete: Restrict)
+  instructor      User                @relation("SessionInstructor", fields: [instructorId, academyId], references: [id, academyId], onDelete: Restrict)
+  statusChangedBy User?               @relation("SessionStatusChange", fields: [statusChangedById, statusChangedByAcademyId], references: [id, academyId], onDelete: Restrict)
+  slot            ScheduleSlot?       @relation(fields: [slotId, slotAcademyId], references: [id, academyId], onDelete: Restrict)
+  compensates     Session?            @relation("SessionCompensation", fields: [compensatesSessionId, compensatesAcademyId], references: [id, academyId], onDelete: Restrict)
+  makeups         Session[]           @relation("SessionCompensation")
   attendance      Attendance[]
   cycleSessions   CycleSession[]
   reminders       SessionReminder[]
   reports         SessionReport[]
+  evaluations     SessionEvaluation[]
 
   /// Generation inserts with ON CONFLICT DO NOTHING against this: running twice, or the job and a
   /// request at once, never duplicates a day (AC). Rows with a null slot never conflict.
@@ -401,6 +408,8 @@ model Session {
   @@index([groupId, scheduledAt])
   /// The reminder job filters academy, status and a scheduled_at range (SCRUM-44).
   @@index([academyId, status, scheduledAt])
+  /// Matching an evaluation to its session (SCRUM-90).
+  @@index([academyId, meetCode])
   @@map("sessions")
 }
 
@@ -911,4 +920,68 @@ model MaterialLink {
   @@unique([id, academyId])
   @@unique([academyId, sortOrder])
   @@map("material_links")
+}
+
+/// A key the nightly evaluation task authenticates with (SCRUM-90, ADR-0019). Only the SHA-256 of
+/// the key is stored, with a short prefix the admin recognises it by; the key is shown once.
+model IntegrationKey {
+  id         String    @id @default(uuid()) @db.Uuid
+  academyId  String    @map("academy_id") @db.Uuid
+  name       String
+  keyPrefix  String    @map("key_prefix")
+  keyHash    String    @unique @map("key_hash")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(3)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  academy Academy @relation(fields: [academyId], references: [id], onDelete: Restrict)
+
+  @@unique([id, academyId])
+  @@map("integration_keys")
+}
+
+enum SessionEvaluationBand {
+  excellent
+  good
+  needs_follow_up
+  needs_review
+
+  @@map("session_evaluation_band")
+}
+
+/// A session evaluation sent by the nightly task (SCRUM-90). Linked to the newest Held session with
+/// its meet code that started at or before the recording, and to that session's instructor; or
+/// unlinked. Each mirror column equals academy_id when its id is set, and session and instructor
+/// are set together (checks in the migration). Nothing here is shown to an instructor yet (SCRUM-91).
+model SessionEvaluation {
+  id                  String                @id @default(uuid()) @db.Uuid
+  academyId           String                @map("academy_id") @db.Uuid
+  meetCode            String                @map("meet_code")
+  recordedAt          DateTime              @map("recorded_at") @db.Timestamptz(3)
+  score               Int
+  band                SessionEvaluationBand
+  /// [{ name, weight, score }], 1 to 20 items.
+  criteria            Json
+  adminReport         String                @map("admin_report")
+  instructorReport    String                @map("instructor_report")
+  recordingUrl        String?               @map("recording_url")
+  sessionId           String?               @map("session_id") @db.Uuid
+  sessionAcademyId    String?               @map("session_academy_id") @db.Uuid
+  instructorId        String?               @map("instructor_id") @db.Uuid
+  instructorAcademyId String?               @map("instructor_academy_id") @db.Uuid
+  linkedAt            DateTime?             @map("linked_at") @db.Timestamptz(3)
+  /// Set by the admin's link: a later Held session never moves it.
+  linkedManually      Boolean               @default(false) @map("linked_manually")
+  createdAt           DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  academy    Academy  @relation(fields: [academyId], references: [id], onDelete: Restrict)
+  session    Session? @relation(fields: [sessionId, sessionAcademyId], references: [id, academyId], onDelete: Restrict)
+  instructor User?    @relation("SessionEvaluationInstructor", fields: [instructorId, instructorAcademyId], references: [id, academyId], onDelete: Restrict)
+
+  @@unique([id, academyId])
+  /// The same recording sent twice is the same evaluation.
+  @@unique([academyId, meetCode, recordedAt])
+  @@index([academyId, recordedAt])
+  @@index([sessionId])
+  @@map("session_evaluations")
 }

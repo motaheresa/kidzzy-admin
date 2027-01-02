@@ -251,6 +251,11 @@ export interface Session {
   actualEndedAt: string | null;
   /** The minutes between the two, computed on read. Null when the times are. */
   actualDurationMin: number | null;
+  /**
+   * The Google Meet code of the meeting (abc-defg-hij), entered with the Meet link when it was
+   * marked Held (SCRUM-90). Null until then, for the admin who left it out, and after an undo.
+   */
+  meetCode: string | null;
 }
 
 /**
@@ -295,6 +300,11 @@ export interface HeldRequest {
   /** Same; on the next date when it is earlier than startedAt. Not after now. */
   endedAt: string;
   attendance: AttendanceRecord[];
+  /**
+   * The Google Meet link of the meeting (SCRUM-90): required for an instructor, optional for the
+   * admin. Only its code is stored.
+   */
+  meetLink?: string;
 }
 
 /**
@@ -650,6 +660,8 @@ export interface SessionUpdate {
   topic?: string;
   startedAt?: string;
   endedAt?: string;
+  /** Sets or corrects the Meet link of a Held session (SCRUM-90). */
+  meetLink?: string;
 }
 
 /** The four numbers at the top of the admin dashboard (openapi.yaml: Dashboard). */
@@ -1037,4 +1049,97 @@ export type MaterialLinkUpdate = Partial<MaterialLinkCreate>;
 /** PUT /material-links/order (openapi.yaml: MaterialOrder): every id of the academy exactly once. */
 export interface MaterialOrder {
   ids: string[];
+}
+
+/** A Google Meet code: three, four and three lowercase letters (SCRUM-90). */
+export const MEET_CODE_PATTERN = /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
+/** Limits of an evaluation the nightly task sends (SCRUM-90). */
+export const SESSION_EVALUATION_ADMIN_REPORT_MAX = 100_000;
+export const SESSION_EVALUATION_INSTRUCTOR_REPORT_MAX = 20_000;
+export const SESSION_EVALUATION_CRITERIA_MAX = 20;
+
+export const SessionEvaluationBand = {
+  Excellent: 'excellent',
+  Good: 'good',
+  NeedsFollowUp: 'needs_follow_up',
+  NeedsReview: 'needs_review',
+} as const;
+export type SessionEvaluationBand =
+  (typeof SessionEvaluationBand)[keyof typeof SessionEvaluationBand];
+
+/** One graded criterion of an evaluation. */
+export interface SessionEvaluationCriterion {
+  name: string;
+  /** Its weight in the score, 0 to 100. */
+  weight: number;
+  /** 0 to 10. */
+  score: number;
+}
+
+/** POST /integrations/session-evaluations (openapi.yaml: SessionEvaluationIntake). */
+export interface SessionEvaluationIntake {
+  meetCode: string;
+  /** ISO 8601 with an offset. */
+  recordedAt: string;
+  score: number;
+  band: SessionEvaluationBand;
+  criteria: SessionEvaluationCriterion[];
+  /** Markdown, for the admin only. */
+  adminReport: string;
+  /** Markdown, the copy meant for the instructor (delivered in SCRUM-91). */
+  instructorReport: string;
+  recordingUrl?: string;
+}
+
+/** The session an evaluation is linked to. */
+export interface SessionEvaluationSessionRef {
+  id: string;
+  /** ISO 8601, UTC */
+  scheduledAt: string;
+  sessionNumber: number | null;
+  group: GroupRef;
+}
+
+/** A session evaluation in the admin's list (openapi.yaml: SessionEvaluationSummary). */
+export interface SessionEvaluationSummary {
+  id: string;
+  meetCode: string;
+  /** ISO 8601, UTC */
+  recordedAt: string;
+  score: number;
+  band: SessionEvaluationBand;
+  /** Null while unlinked. */
+  session: SessionEvaluationSessionRef | null;
+  instructor: GroupRef | null;
+  /** The admin linked it by hand; a later Held session never moves it. */
+  linkedManually: boolean;
+}
+
+/** A whole session evaluation (openapi.yaml: SessionEvaluation). */
+export interface SessionEvaluation extends SessionEvaluationSummary {
+  criteria: SessionEvaluationCriterion[];
+  adminReport: string;
+  instructorReport: string;
+  recordingUrl: string | null;
+  /** ISO 8601, UTC; null while unlinked. */
+  linkedAt: string | null;
+  /** ISO 8601, UTC */
+  createdAt: string;
+}
+
+/** An integration key, without the key itself (openapi.yaml: IntegrationKey). */
+export interface IntegrationKey {
+  id: string;
+  name: string;
+  /** The start of the key, to recognise it by. */
+  prefix: string;
+  /** ISO 8601, UTC */
+  createdAt: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+}
+
+/** POST /integration-keys response: the key is shown this once and never again. */
+export interface IntegrationKeyCreated extends IntegrationKey {
+  key: string;
 }

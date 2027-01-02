@@ -93,6 +93,10 @@ export function MarkHeldButton({ session }: { session: Session }) {
 
 function HeldDialogContent({ session, close }: { session: Session; close: () => void }) {
   const me = useSession();
+  const { scopeFor } = usePermissions();
+  // An instructor must give the Meet link (SCRUM-90); the admin may leave it out.
+  const meetLinkRequired = scopeFor('sessions.update') === 'own';
+  const [meetLink, setMeetLink] = useState('');
   const timeZone = me.data?.academy.timezone ?? 'Africa/Cairo';
   // Most sessions run as planned, so the times start as the planned ones.
   const [planned] = useState(() => plannedTimes(session, timeZone));
@@ -139,7 +143,12 @@ function HeldDialogContent({ session, close }: { session: Session; close: () => 
     return line.status === AttendanceStatus.Absent || line.homeworkRating !== undefined;
   });
   const ready =
-    topic.trim() !== '' && startedAt !== '' && endedAt !== '' && roster.isSuccess && complete;
+    topic.trim() !== '' &&
+    startedAt !== '' &&
+    endedAt !== '' &&
+    (!meetLinkRequired || meetLink.trim() !== '') &&
+    roster.isSuccess &&
+    complete;
 
   function onConfirm() {
     const attendance: AttendanceRecord[] = students.flatMap((student) => {
@@ -157,7 +166,13 @@ function HeldDialogContent({ session, close }: { session: Session; close: () => 
       ];
     });
     mark.mutate(
-      { topic: topic.trim(), startedAt, endedAt, attendance },
+      {
+        topic: topic.trim(),
+        startedAt,
+        endedAt,
+        attendance,
+        ...(meetLink.trim() ? { meetLink: meetLink.trim() } : {}),
+      },
       {
         onSuccess: () => {
           refreshAttendance(session.id);
@@ -198,6 +213,24 @@ function HeldDialogContent({ session, close }: { session: Session; close: () => 
         error={mark.error?.fieldErrors.topic}
         maxLength={MAX_TOPIC}
         required
+      />
+
+      <FormField
+        label="لينك الميت"
+        type="url"
+        dir="ltr"
+        className="text-start"
+        placeholder="https://meet.google.com/abc-defg-hij"
+        hint={
+          meetLinkRequired
+            ? 'انسخه من Google Meet. التقييم بتاع الحصة بيتربط بيه.'
+            : 'اختياري للأدمن. التقييم بتاع الحصة بيتربط بيه.'
+        }
+        value={meetLink}
+        onChange={(event) => setMeetLink(event.target.value)}
+        error={mark.error?.fieldErrors.meetLink}
+        maxLength={200}
+        required={meetLinkRequired}
       />
 
       <ActualTimesFields

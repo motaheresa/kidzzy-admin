@@ -28,6 +28,7 @@ export function useMarkHeld(id: string) {
         actualStartedAt: result.actualStartedAt,
         actualEndedAt: result.actualEndedAt,
         actualDurationMin: result.actualDurationMin,
+        meetCode: result.meetCode,
       };
       applySessionChange(queryClient, session);
       // A student cycle that became Due may ask this user for an evaluation (US-42): refresh the

@@ -2,6 +2,7 @@ import { AuditHistoryLink } from '@/features/audit';
 import { CalendarOffIcon } from 'lucide-react';
 import { Link } from 'react-router';
 import { Alert, Button, DetailList, EmptyState, PageHeader, Skeleton } from '@/components/ui';
+import { SessionEvaluationCard } from '@/features/session-evaluations';
 import { AttendanceSection } from '@/features/attendance';
 import { usePermissions, useSession } from '@/features/auth';
 import { formatDateTime, formatDuration, formatNumber, formatTime } from '@/lib/format';
@@ -10,6 +11,7 @@ import { compareToPlan } from '../lib/actual-times';
 import { CancelSessionButton } from './CancelSessionButton';
 import { RescheduleSessionButton } from './RescheduleSessionButton';
 import { EditActualTimesButton } from './EditActualTimesButton';
+import { EditMeetLinkButton } from './EditMeetLinkButton';
 import { EditTopicButton } from './EditTopicButton';
 import { MarkHeldButton } from './MarkHeldButton';
 import { UndoHeldButton } from './UndoHeldButton';
@@ -103,6 +105,17 @@ export function SessionDetails({ id }: { id: string }) {
                   ),
                 },
                 {
+                  label: 'لينك الميت',
+                  value: (
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span dir={data.meetCode ? 'ltr' : undefined}>
+                        {data.meetCode ?? 'ما اتسجلش'}
+                      </span>
+                      <EditMeetLinkButton session={data} />
+                    </span>
+                  ),
+                },
+                {
                   label: 'الوقت الفعلي',
                   value: (
                     <span className="flex flex-col gap-1">
@@ -130,6 +143,7 @@ export function SessionDetails({ id }: { id: string }) {
         ]}
       />
       <AttendanceSection session={data} />
+      {data.status === 'held' && <SessionEvaluationCard sessionId={data.id} />}
     </div>
   );
 }

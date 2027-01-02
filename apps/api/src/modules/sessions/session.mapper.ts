@@ -23,6 +23,7 @@ export function toSession(row: SessionRow): Session {
     actualStartedAt: row.actualStartedAt?.toISOString() ?? null,
     actualEndedAt: row.actualEndedAt?.toISOString() ?? null,
     actualDurationMin: actualDurationMin(row),
+    meetCode: row.meetCode,
   };
 }
 

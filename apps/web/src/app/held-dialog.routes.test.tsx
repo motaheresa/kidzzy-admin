@@ -45,6 +45,7 @@ const session: Session = {
   actualStartedAt: null,
   actualEndedAt: null,
   actualDurationMin: null,
+  meetCode: null,
 };
 const heldSession: Session = { ...session, status: 'held', sessionNumber: 1, topic: 'Loops' };
 
@@ -167,6 +168,73 @@ describe('the Held dialog', () => {
       ],
     });
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+  });
+
+  it('asks an instructor for the Meet link and sends it; a wrong one shows under the field (SCRUM-90)', async () => {
+    const instructor: Me = {
+      ...admin,
+      id: 'inst-1',
+      roles: ['Instructor'],
+      permissions: [
+        'sessions.read:own',
+        'sessions.update:own',
+        'groups.read:own',
+        'attendance.read:own',
+        'attendance.record:own',
+      ],
+    };
+    let attempts = 0;
+    api(
+      {
+        [`GET ${detailPath}`]: () => json(200, session),
+        [`GET ${attendancePath}`]: () => json(200, { sessionId: session.id, records: [] }),
+        [`POST ${detailPath}/held`]: () => {
+          attempts += 1;
+          return attempts === 1
+            ? json(422, {
+                type: 'about:blank',
+                title: 'Unprocessable',
+                status: 422,
+                code: 'VALIDATION_FAILED',
+                errors: [{ field: 'meetLink', message: 'not a Meet link' }],
+              })
+            : json(200, { ...heldSession, meetCode: 'abc-defg-hij', cyclesUpdated: [] });
+        },
+      },
+      instructor,
+    );
+    renderAt(detailPath);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /سجّل حصة جروب A/ }));
+    await user.type(await screen.findByLabelText('شرحت ايه النهارده؟'), 'Loops');
+
+    const meet = screen.getByLabelText('لينك الميت');
+    expect(meet).toBeRequired();
+    expect(confirmButton()).toBeDisabled();
+    await user.type(meet, 'https://zoom.us/j/1');
+    await user.click(confirmButton());
+    await waitFor(() =>
+      expect(screen.getByLabelText('لينك الميت')).toHaveAccessibleDescription(
+        expect.stringContaining('حط لينك Google Meet كامل') as string,
+      ),
+    );
+
+    await user.clear(screen.getByLabelText('لينك الميت'));
+    await user.type(screen.getByLabelText('لينك الميت'), 'https://meet.google.com/abc-defg-hij');
+    await user.click(confirmButton());
+    await waitFor(() => expect(heldCalls()).toHaveLength(2));
+    expect(heldCalls()[1]?.body).toMatchObject({
+      topic: 'Loops',
+      meetLink: 'https://meet.google.com/abc-defg-hij',
+    });
+  });
+
+  it('lets the admin leave the Meet link out', async () => {
+    scheduled();
+    renderAt(detailPath);
+    const user = userEvent.setup();
+    await openDialog(user);
+    expect(screen.getByLabelText('لينك الميت')).not.toBeRequired();
   });
 
   it('marks everyone present with one button, and still asks for the homework choice', async () => {
@@ -347,8 +415,8 @@ describe('the topic and the notes on the session details', () => {
     });
     renderAt(detailPath);
 
-    // The topic and the actual time are both missing.
-    expect(await screen.findAllByText('ما اتسجلش')).toHaveLength(2);
+    // The topic, the Meet link and the actual time are all missing.
+    expect(await screen.findAllByText('ما اتسجلش')).toHaveLength(3);
   });
 });
 
@@ -360,6 +428,7 @@ describe('the actual times of a session (SCRUM-80)', () => {
     actualStartedAt: '2026-10-22T09:05:00.000Z',
     actualEndedAt: '2026-10-22T10:15:00.000Z',
     actualDurationMin: 70,
+    meetCode: null,
   };
 
   async function openEmptyDialog(user: ReturnType<typeof userEvent.setup>) {
@@ -451,6 +520,7 @@ describe('the actual times of a session (SCRUM-80)', () => {
           actualStartedAt: '2026-10-22T09:02:00.000Z',
           actualEndedAt: '2026-10-22T10:02:00.000Z',
           actualDurationMin: 60,
+          meetCode: null,
         }),
       [`GET ${attendancePath}`]: noStudents,
     });
@@ -470,6 +540,7 @@ describe('the actual times of a session (SCRUM-80)', () => {
           actualStartedAt: '2026-10-22T09:00:00.000Z',
           actualEndedAt: '2026-10-22T10:00:00.000Z',
           actualDurationMin: 60,
+          meetCode: null,
         };
         return json(200, times);
       },

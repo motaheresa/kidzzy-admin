@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import type { INestApplication, Type } from '@nestjs/common';
 import { getOptionsToken } from '@nestjs/throttler';
+import { INTEGRATION_RATE_LIMIT } from '../src/modules/auth/integration-key.guard';
 import { hash } from '@node-rs/argon2';
 import { DateTime } from 'luxon';
 import request from 'supertest';
@@ -22,7 +23,8 @@ import { PrismaService } from '../src/modules/prisma/prisma.service';
  *
  * `loginRateLimit` and `passwordRateLimit` replace the limits of the 'login' and 'password'
  * (change-password) throttlers for this app only; giving one leaves the other at 1000, so it
- * never gets in the way. Tests never change
+ * never gets in the way. The 'integration' throttler (the evaluation intake, SCRUM-90) keeps its
+ * real limit unless `integrationRateLimit` replaces it. Tests never change
  * process.env at runtime: the config is validated and cached when AppModule is imported, so a
  * later change would be ignored, and it would leak into other tests in the same process.
  *
@@ -33,6 +35,7 @@ export async function createTestApp(
   options: {
     loginRateLimit?: number;
     passwordRateLimit?: number;
+    integrationRateLimit?: number;
     /**
      * Fixes the time the API sees (Clock), so generation does not depend on the day of the run.
      * A function lets a test move the time while the app runs.
@@ -52,10 +55,19 @@ export async function createTestApp(
     imports: [AppModule],
     controllers: options.extraControllers ?? [],
   });
-  if (options.loginRateLimit !== undefined || options.passwordRateLimit !== undefined) {
+  if (
+    options.loginRateLimit !== undefined ||
+    options.passwordRateLimit !== undefined ||
+    options.integrationRateLimit !== undefined
+  ) {
     builder.overrideProvider(getOptionsToken()).useValue([
       { name: 'login', ttl: 60_000, limit: options.loginRateLimit ?? 1000 },
       { name: 'password', ttl: 60_000, limit: options.passwordRateLimit ?? 1000 },
+      {
+        name: 'integration',
+        ttl: 60_000,
+        limit: options.integrationRateLimit ?? INTEGRATION_RATE_LIMIT,
+      },
     ]);
   }
   if (options.pushSender) {
@@ -118,6 +130,8 @@ export async function removeAcademy(prisma: PrismaService, academyId: string): P
   const where = { academyId };
   await prisma.unscoped.announcement.deleteMany({ where });
   await prisma.unscoped.materialLink.deleteMany({ where });
+  await prisma.unscoped.sessionEvaluation.deleteMany({ where });
+  await prisma.unscoped.integrationKey.deleteMany({ where });
   await prisma.unscoped.studentEvaluation.deleteMany({ where });
   await prisma.unscoped.sessionReport.deleteMany({ where });
   await prisma.unscoped.sessionReminder.deleteMany({ where });
@@ -180,6 +194,12 @@ export function readCookies(
  * student of the session marked present (the roster rule of the API: the group's enrollments that
  * cover the session's academy-local date).
  */
+/**
+ * The Meet link every test Held mark sends unless it sends its own (SCRUM-90): an instructor must
+ * send one. A test about the link, or about matching evaluations, sends its own.
+ */
+export const TEST_MEET_LINK = 'https://meet.google.com/tst-test-tst';
+
 export async function heldBody(
   prisma: PrismaService,
   sessionId: string,
@@ -187,6 +207,7 @@ export async function heldBody(
   topic: string;
   startedAt: string;
   endedAt: string;
+  meetLink: string;
   attendance: { studentId: string; status: 'present' }[];
 }> {
   const session = await prisma.unscoped.session.findUniqueOrThrow({
@@ -210,6 +231,7 @@ export async function heldBody(
   return {
     topic: 'Test topic',
     ...times,
+    meetLink: TEST_MEET_LINK,
     attendance: enrollments.map((e) => ({ studentId: e.studentId, status: 'present' as const })),
   };
 }
@@ -272,8 +294,8 @@ export async function postHeldNow(
 }
 
 /**
- * Like postHeld, with a body the test builds: the default actual times are added when the body
- * does not carry its own, so a test about attendance or the topic does not repeat them.
+ * Like postHeld, with a body the test builds: the default actual times and Meet link are added when
+ * the body does not carry its own, so a test about attendance or the topic does not repeat them.
  */
 export function postHeldWith(
   server: App,
@@ -289,7 +311,7 @@ export function postHeldWith(
   req.end = ((callback: request.CallbackHandler) => {
     Promise.all([makeBody(), actualTimesBefore(prisma, sessionId)]).then(
       ([body, times]) => {
-        void req.send({ ...times, ...body });
+        void req.send({ ...times, meetLink: TEST_MEET_LINK, ...body });
         end(callback);
       },
       (error: unknown) => callback(error as Error, undefined as never),

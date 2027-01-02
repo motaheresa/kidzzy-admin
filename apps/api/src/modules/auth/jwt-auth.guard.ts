@@ -7,7 +7,7 @@ import { ClsService } from 'nestjs-cls';
 import { AppException } from '../../common/errors/app.exception';
 import { TenantContext, type TenantStore } from '../tenancy/tenant-context';
 import { ACCESS_COOKIE, isAccessTokenPayload } from './auth.config';
-import { IS_PUBLIC_KEY } from './access.decorators';
+import { IS_PUBLIC_KEY, isIntegrationKeyRoute } from './access.decorators';
 
 /** The signed-in caller, attached to the request by JwtAuthGuard. */
 export interface AuthenticatedRequest extends Request {
@@ -44,6 +44,8 @@ export class JwtAuthGuard implements CanActivate {
       context.getClass(),
     ]);
     if (isPublic) return true;
+    // A machine caller has no cookie: IntegrationKeyGuard authenticates it (SCRUM-90).
+    if (isIntegrationKeyRoute(context.getHandler(), context.getClass())) return true;
 
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const token = (request.cookies as Record<string, string | undefined>)[ACCESS_COOKIE];

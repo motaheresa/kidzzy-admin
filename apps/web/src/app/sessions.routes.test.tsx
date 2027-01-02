@@ -61,6 +61,7 @@ const session: Session = {
   actualStartedAt: null,
   actualEndedAt: null,
   actualDurationMin: null,
+  meetCode: null,
 };
 
 const startedSession: Session = { ...session, scheduledAt: '2026-10-22T09:00:00.000Z' };
@@ -197,6 +198,7 @@ describe('a group’s sessions', () => {
               actualStartedAt: heldSession.scheduledAt,
               actualEndedAt: heldSession.scheduledAt,
               actualDurationMin: 65,
+              meetCode: null,
             },
             { ...session, id: 'other-session' },
           ]),

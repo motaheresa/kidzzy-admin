@@ -15,6 +15,11 @@ export interface SessionHeldHook {
    * depend on which module registered first.
    */
   afterHeld?(session: SessionRow, at: Date): Promise<void>;
+  /**
+   * The Held session has a Meet code now: written with the Held mark, or set or corrected later
+   * (SCRUM-90). `session` is the row after the change. The session evaluations link to it here.
+   */
+  onMeetCode?(session: SessionRow): Promise<void>;
   /** Cancelled with a reason (SCRUM-43): `session` is the row after the change. */
   onCancelled?(session: SessionRow, reason: string, at: Date): Promise<void>;
   /**
@@ -98,6 +103,13 @@ export class SessionHeldHooks {
   async afterRun(session: SessionRow, at: Date): Promise<void> {
     for (const hook of this.hooks) {
       if (hook.afterHeld) await hook.afterHeld(session, at);
+    }
+  }
+
+  /** Runs every onMeetCode in registration order. */
+  async meetCodeSet(session: SessionRow): Promise<void> {
+    for (const hook of this.hooks) {
+      if (hook.onMeetCode) await hook.onMeetCode(session);
     }
   }
 

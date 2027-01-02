@@ -6,6 +6,7 @@ import {
   isAllowedDuringEvaluation,
   isAllowedWhileWaiting,
 } from './access.decorators';
+import type { IntegrationRequest } from './integration-key.guard';
 import type { AuthenticatedRequest } from './jwt-auth.guard';
 import { scopeOf } from './permission-scope';
 
@@ -35,13 +36,21 @@ export class PermissionsGuard implements CanActivate {
     if (declarations.length !== 1) {
       this.logger.error(
         `${controller.name}.${handler.name} declares ${declarations.length} access rules; ` +
-          'it needs exactly one of @Public(), @SignedIn() or @RequirePermission().',
+          'it needs exactly one of @Public(), @SignedIn(), @RequirePermission() or @IntegrationKey().',
       );
       throw forbidden();
     }
 
     const [declaration] = declarations;
     if (declaration.kind === 'public') return true;
+    if (declaration.kind === 'integrationKey') {
+      // IntegrationKeyGuard ran before and attached the key; without it, refuse (fail closed).
+      const integration = context
+        .switchToHttp()
+        .getRequest<Partial<IntegrationRequest>>().integration;
+      if (!integration) throw unauthenticated();
+      return true;
+    }
 
     const request = context.switchToHttp().getRequest<Partial<AuthenticatedRequest>>();
     // JwtAuthGuard sets req.auth on every non-public route; without it, refuse.

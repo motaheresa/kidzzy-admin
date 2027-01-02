@@ -108,7 +108,7 @@ describe('The actual times of a Held session (e2e)', () => {
     request(server())
       .post(api(`/sessions/${id}/held`))
       .set(as(token))
-      .send({ topic, attendance: [], ...times });
+      .send({ topic, attendance: [], meetLink: 'https://meet.google.com/tst-test-tst', ...times });
   const patch = (id: string, body: object, token = adminToken) =>
     request(server())
       .patch(api(`/sessions/${id}`))

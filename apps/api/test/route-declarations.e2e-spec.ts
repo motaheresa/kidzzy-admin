@@ -74,6 +74,14 @@ describe('Route access declarations (e2e)', () => {
     ]);
   });
 
+  it('only the evaluation intake is reached with an integration key (SCRUM-90)', () => {
+    // A key reaches this one route; adding @IntegrationKey() anywhere else fails here, by name.
+    const keyed = routes()
+      .filter((r) => r.declarations.some((d) => d.kind === 'integrationKey'))
+      .map((r) => `${r.route} declares ${r.declarations.length}`);
+    expect(keyed).toEqual(['POST /integrations/session-evaluations declares 1']);
+  });
+
   it('only GET /auth/me works while the account is on the waiting list (SCRUM-89)', () => {
     // Adding @AllowedWhileWaiting() to any other route fails here, by name: a waiting account
     // reaches no data until the admin activates it. Logout is @Public(), so it never waits.

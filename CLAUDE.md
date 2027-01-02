@@ -128,6 +128,7 @@ ADR-0013 has the reasons. Permission keys are `resource.action:scope` (`packages
   - `@Public()` for anyone (login, refresh, logout, health)
   - `@SignedIn()` for any signed-in user (`/auth/me`)
   - `@RequirePermission('groups.read')` for an action without its scope, matching `x-permission` in openapi.yaml
+  - `@IntegrationKey()` for a machine caller with an integration key in `Authorization: Bearer` (ADR-0019): only `POST /integrations/session-evaluations`. `IntegrationKeyGuard` sets the key's academy as the tenant, with no user; the route-declarations test pins the route.
 - `test/route-declarations.e2e-spec.ts` walks every route and fails, naming it, when one declares none or several. `PermissionsGuard` also refuses such a route at runtime.
 - `PermissionsGuard` (global, after `JwtAuthGuard`) checks the token's `perms` claim, with no database query:
   - the caller holds `action:any` or `action:own` → it passes

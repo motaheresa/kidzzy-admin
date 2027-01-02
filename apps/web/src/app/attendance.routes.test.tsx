@@ -49,6 +49,7 @@ const session = (id: string, scheduledAt: string, sessionNumber: number) => ({
   actualStartedAt: null,
   actualEndedAt: null,
   actualDurationMin: null,
+  meetCode: null,
 });
 
 const grid: GroupAttendance = {

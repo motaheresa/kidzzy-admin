@@ -23,7 +23,10 @@ export function ProtectedLayout() {
         return (
           <PushProvider>
             <div className="flex min-h-dvh flex-col">
-              <header className="sticky top-0 z-10 border-b border-border bg-surface/95 backdrop-blur">
+              <header
+                data-print="hide"
+                className="sticky top-0 z-10 border-b border-border bg-surface/95 backdrop-blur"
+              >
                 <div className="mx-auto flex h-16 w-full max-w-5xl items-center gap-3 px-4">
                   <BrandHeader title="كيدزي كودرز" subtitle={me.academy.name} />
                   {!gated && (

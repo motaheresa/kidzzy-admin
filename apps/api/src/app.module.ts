@@ -15,6 +15,7 @@ import { GroupsModule } from './modules/groups/groups.module';
 import { HealthModule } from './modules/health/health.module';
 import { InstructorsModule } from './modules/instructors/instructors.module';
 import { MaterialLinksModule } from './modules/material-links/material-links.module';
+import { SessionEvaluationsModule } from './modules/session-evaluations/session-evaluations.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { SessionsModule } from './modules/sessions/sessions.module';
@@ -50,6 +51,7 @@ import { TenancyModule } from './modules/tenancy/tenancy.module';
     EvaluationsModule,
     AnnouncementsModule,
     MaterialLinksModule,
+    SessionEvaluationsModule,
     AcademySettingsModule,
   ],
 })

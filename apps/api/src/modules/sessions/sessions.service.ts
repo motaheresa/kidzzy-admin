@@ -1,3 +1,4 @@
+import { parseMeetLink } from './meet-link';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { Transactional } from '@nestjs-cls/transactional';
 import { ErrorCode, type HeldResult, type Page, type Session } from '@kidzzy/shared';
@@ -147,11 +148,20 @@ export class SessionsService {
       );
     }
     await this.ensureOrder(row);
-    // Before anything is written: a refused time leaves the session Scheduled.
+    // Before anything is written: a refused time or link leaves the session Scheduled.
     const actual = await this.actualTimes(row.scheduledAt, dto.startedAt, dto.endedAt, now);
+    const meetCode = this.meetCodeForHeld(dto.meetLink);
 
     const sessionNumber = await this.sessions.nextSessionNumber(row.group.id);
-    await this.sessions.markHeld(id, sessionNumber, dto.topic, actual, this.access.userId, now);
+    await this.sessions.markHeld(
+      id,
+      sessionNumber,
+      dto.topic,
+      actual,
+      meetCode,
+      this.access.userId,
+      now,
+    );
     const held = await this.sessions.findById(id);
     if (!held) {
       throw new AppException(ErrorCode.NotFound, HttpStatus.NOT_FOUND, 'No such session');
@@ -174,6 +184,8 @@ export class SessionsService {
     const cyclesUpdated = await this.heldHooks.run(held, now);
     // The report to the admins (SCRUM-43), once the attendance and the cycles are written.
     await this.heldHooks.afterRun(held, now);
+    // The nightly evaluations of this meeting link to it (SCRUM-90).
+    if (held.meetCode) await this.heldHooks.meetCodeSet(held);
 
     // Each counted cycle took exactly this one session, so its counter was one lower before, and
     // only a cycle in progress is counted: the "before" is exact.
@@ -195,6 +207,7 @@ export class SessionsService {
         sessionNumber,
         actualStartedAt: actual.startedAt.toISOString(),
         actualEndedAt: actual.endedAt.toISOString(),
+        meetCode,
         cycles: cyclesUpdated.map((cycle) => ({
           cycleId: cycle.cycleId,
           sessionsCounted: cycle.sessionsCounted,
@@ -250,6 +263,7 @@ export class SessionsService {
         topic: row.topic,
         actualStartedAt: row.actualStartedAt?.toISOString() ?? null,
         actualEndedAt: row.actualEndedAt?.toISOString() ?? null,
+        meetCode: row.meetCode,
       },
       after: {
         status: 'scheduled',
@@ -257,6 +271,7 @@ export class SessionsService {
         topic: null,
         actualStartedAt: null,
         actualEndedAt: null,
+        meetCode: null,
         laterSessionsRenumbered: renumbered,
       },
     });
@@ -278,12 +293,17 @@ export class SessionsService {
    */
   @Transactional()
   async update(id: string, dto: UpdateSessionDto): Promise<Session> {
-    if (dto.topic === undefined && dto.startedAt === undefined && dto.endedAt === undefined) {
+    if (
+      dto.topic === undefined &&
+      dto.startedAt === undefined &&
+      dto.endedAt === undefined &&
+      dto.meetLink === undefined
+    ) {
       throw new AppException(
         ErrorCode.ValidationFailed,
         HttpStatus.BAD_REQUEST,
-        'Send the topic or the times',
-        [{ field: 'topic', message: 'Send the topic or the times' }],
+        'Send the topic, the times or the Meet link',
+        [{ field: 'topic', message: 'Send the topic, the times or the Meet link' }],
       );
     }
     const row = await this.loadForWrite(id);
@@ -294,7 +314,8 @@ export class SessionsService {
         'The topic and the times are written for a Held session',
       );
     }
-    // Checked before anything is written, so a refused time leaves the topic unchanged too.
+    // Checked before anything is written, so a refused time or link leaves the topic unchanged too.
+    const meetCode = dto.meetLink === undefined ? undefined : this.meetCodeOf(dto.meetLink);
     const actual =
       dto.startedAt !== undefined && dto.endedAt !== undefined
         ? await this.actualTimes(row.scheduledAt, dto.startedAt, dto.endedAt, this.clock.now())
@@ -331,11 +352,45 @@ export class SessionsService {
       });
     }
 
+    if (meetCode !== undefined && meetCode !== row.meetCode) {
+      await this.sessions.setMeetCode(id, meetCode);
+      await this.audit.record({
+        action: 'session.meet_code_changed',
+        entityType: 'sessions',
+        entityId: id,
+        before: { meetCode: row.meetCode },
+        after: { meetCode },
+      });
+    }
+
     const updated = await this.sessions.findById(id);
     if (!updated) {
       throw new AppException(ErrorCode.NotFound, HttpStatus.NOT_FOUND, 'No such session');
     }
+    // A new code: the nightly evaluations of that meeting link to it (SCRUM-90).
+    if (meetCode !== undefined && meetCode !== row.meetCode)
+      await this.heldHooks.meetCodeSet(updated);
     return toSession(updated);
+  }
+
+  /**
+   * The Meet code to store with a Held mark (SCRUM-90). Scope own (the instructor) must send the
+   * link; scope any (the admin) may leave it out. A link that is not a Meet link is refused.
+   */
+  private meetCodeForHeld(meetLink: string | undefined): string | null {
+    if (meetLink === undefined || meetLink === '') {
+      if (this.access.scopeFor('sessions.update') === 'own')
+        throw meetLinkError('Send the Meet link');
+      return null;
+    }
+    return this.meetCodeOf(meetLink);
+  }
+
+  /** The code of a Meet link, or 422 on meetLink. */
+  private meetCodeOf(meetLink: string): string {
+    const code = parseMeetLink(meetLink);
+    if (!code) throw meetLinkError('The link must be a Google Meet link');
+    return code;
   }
 
   /**
@@ -605,3 +660,10 @@ const alreadyCompensated = () =>
     HttpStatus.CONFLICT,
     'This cancelled session already has a make-up',
   );
+
+/** 422 on meetLink: missing for an instructor, or not a Meet link (SCRUM-90). */
+function meetLinkError(message: string): AppException {
+  return new AppException(ErrorCode.ValidationFailed, HttpStatus.UNPROCESSABLE_ENTITY, message, [
+    { field: 'meetLink', message },
+  ]);
+}
